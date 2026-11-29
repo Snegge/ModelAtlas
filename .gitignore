@@ -24,4 +24,5 @@ __pycache__/
 **/secrets.json
 **/appsettings.Local.json
 **/appsettings.*.local.json
+**/App_Data/
 artifacts/hf-probes/

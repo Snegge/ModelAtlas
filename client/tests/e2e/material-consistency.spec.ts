@@ -11,7 +11,8 @@ for(const width of [390,768,1440]) {
     await page.setViewportSize({width,height:1000});await page.goto('/');
     await expect(page.locator('.new-catalog.mat-mdc-table tbody tr').first()).toBeVisible();
     await expect(page.locator('.app-header nav .mat-mdc-button-base')).toHaveCount(0);
-    await expect(page.locator('.app-header nav a')).toHaveCount(3);
+    await expect(page.locator('.app-header nav a')).toHaveCount(5);
+    await expect(page.getByRole('navigation', {name: 'Main navigation'}).getByRole('link', {name: 'Community'})).toHaveAttribute('href', '/community');
     const card=page.locator('.recommendation:visible');
     expect(await card.evaluate(e=>getComputedStyle(e).paddingLeft)).toBe(await card.evaluate(e=>getComputedStyle(e).paddingRight));
     for(const button of await page.locator('[aria-label="Catalog views"] button').all()) {
@@ -21,8 +22,7 @@ for(const width of [390,768,1440]) {
         return Math.max(Math.abs(b.x+b.width/2-i.x-i.width/2),Math.abs(b.y+b.height/2-i.y-i.height/2));
       });expect(offset).toBeLessThan(1);
     }
-    const label=page.locator('.rail-label');
-    expect(await label.evaluate(e=>{const a=e.children[0].getBoundingClientRect(),b=e.children[1].getBoundingClientRect();return b.top-a.bottom;})).toBeGreaterThanOrEqual(8);
+    await expect(page.locator('.global-comparison-trigger')).toContainText('Favourites');
     const variant=page.locator('.new-catalog mat-select').first();
     await variant.focus();await variant.press('Enter');
     await page.getByRole('option',{name:'Q8_0',exact:true}).click();await expect(variant).toContainText('Q8_0');

@@ -1,0 +1,52 @@
+﻿import { test, expect } from '@playwright/test';
+import { ids, profile, seed, stableApi } from './comparison-fixture';
+
+for (const width of [390,768,1440]) test(`compact controls, cards and feedback at ${width}`,async({page})=>{
+  await page.setViewportSize({width,height:1000});await stableApi(page);
+  await seed(page,{profile,favourites:ids.slice(0,2),comparison:{ids:ids.slice(0,2),reference:ids[0]}});
+  await page.goto('/');
+  const row=page.locator('.new-catalog tbody tr').first();
+  const buttons=await row.locator('atlas-favourite-button button, atlas-comparison-button button').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().toJSON()));
+  expect(buttons).toHaveLength(2);expect(buttons[0].y).toBe(buttons[1].y);expect(buttons[1].x).toBeGreaterThanOrEqual(buttons[0].right);
+  expect(buttons[1].width).toBe(44);expect(buttons[1].height).toBe(44);
+  await row.locator('atlas-favourite-button button').click();
+  await row.locator('atlas-favourite-button button').click();
+  const snack=page.locator('.snackbar');
+  await expect(snack.getByRole('link',{name:'View favourites'})).toBeVisible();
+  await expect(snack.locator('button')).toHaveCount(1);
+  expect((await snack.boundingBox())!.height).toBeLessThanOrEqual(78);
+  await snack.getByRole('link',{name:'View favourites'}).click();
+  await expect(page.locator('.selection-summary')).toHaveCount(0);
+  const card=page.locator('.favourites-page .saved-card').first();
+  const variant=(await card.locator('.saved-variant').boundingBox())!, memory=(await card.locator('.card-memory').boundingBox())!;
+  expect(variant.y).toBeLessThan(memory.y);
+  await expect(card.locator('.card-description')).toContainText(/apache|mit|license|qwen|llama|gemma/i);
+  await expect(card.locator('.card-metrics .context-limit')).toContainText('Max');
+  await page.getByRole('tab',{name:'Full comparison'}).click();
+  await expect(page.locator('.candidate-picker')).toHaveCount(0);
+  await expect(page.locator('.full-comparison').getByRole('button',{name:'Comparison settings'})).toBeVisible();
+  await expect(page.locator('.full-comparison .workspace-disclosure').first()).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await page.screenshot({path:`test-results/compact-comparison-${width}.png`});
+});
+
+test('panel transitions only on open and close, retains mounted content and respects reduced motion',async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});await stableApi(page);
+  await seed(page,{profile,favourites:ids.slice(0,2),comparison:{ids:ids.slice(0,2),reference:ids[0]}});
+  await page.goto('/');
+  const panel=page.locator('.global-comparison-panel');const original=await panel.elementHandle();
+  await expect(panel).toHaveAttribute('inert','');
+  expect(await panel.evaluate(el=>getComputedStyle(el).transitionDuration)).toContain('0.18s');
+  await page.locator('.global-comparison-trigger').click();
+  await expect(panel).toHaveCSS('clip-path','inset(0px)');
+  await expect(panel).not.toHaveAttribute('inert');
+  await expect(panel.locator('a[routerLink="/favourites"]')).toHaveCount(0);
+  await panel.getByRole('tab',{name:/Comparison/}).click();
+  await expect(panel.locator('.candidate-picker')).toHaveCount(0);
+  await page.getByRole('button',{name:'Close favourites and comparison'}).click();
+  await expect(panel).not.toBeVisible();
+  expect(await original!.evaluate(el=>el===document.querySelector('.global-comparison-panel'))).toBe(true);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  expect(await panel.evaluate(el=>getComputedStyle(el).transitionDuration)).toBe('0s');
+  await page.locator('.global-comparison-trigger').click();
+  await expect(panel).toHaveCSS('clip-path','inset(0px)');
+});

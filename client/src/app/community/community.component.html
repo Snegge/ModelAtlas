@@ -1,0 +1,566 @@
+<section class="community">
+  <nav class="community-nav" aria-label="Community navigation">
+    <a
+      routerLink="/community"
+      [attr.aria-current]="
+        !mine && !isNotifications && !routeIsThread() ? 'page' : null
+      "
+      ><mat-icon fontIcon="home" />Home</a
+    ><a routerLink="/community/mine" [attr.aria-current]="mine ? 'page' : null"
+      ><mat-icon fontIcon="person" />My posts</a
+    ><a
+      routerLink="/notifications"
+      [attr.aria-current]="isNotifications ? 'page' : null"
+      ><mat-icon fontIcon="notifications" />Notifications</a
+    ><button mat-flat-button [disabled]="!api.user()" (click)="compose()">
+      <mat-icon fontIcon="add" />Create post
+    </button>
+  </nav>
+  <div class="community-content">
+    @if (error()) {
+      <div class="surface error" role="alert">
+        <p>{{ error() }}</p>
+        <button mat-stroked-button (click)="retry()" [disabled]="loading()">
+          Try again
+        </button>
+      </div>
+    }
+    @if (isNotifications) {
+      @if (!api.user()) {
+        <div class="surface">
+          <h2>Your notifications</h2>
+          <p>Sign in to see replies and activity on your posts.</p>
+          <button mat-flat-button (click)="login()">Sign in</button>
+        </div>
+      } @else {
+        <div class="actions">
+          <button
+            mat-stroked-button
+            [attr.aria-pressed]="!unread"
+            (click)="unread = false; filters()"
+          >
+            All</button
+          ><button
+            mat-stroked-button
+            [attr.aria-pressed]="unread"
+            (click)="unread = true; filters()"
+          >
+            Unread ({{ unreadCount() }})</button
+          ><button
+            mat-button
+            (click)="readAll()"
+            [disabled]="busy() || !unreadCount()"
+          >
+            Mark all as read
+          </button>
+        </div>
+        @for (item of notifications(); track item.id) {
+          <article class="surface notification" [class.unread]="!item.read">
+            <p>{{ item.text }}</p>
+            <p class="metadata">
+              {{ item.createdAt | date: "medium" }} ·
+              {{ item.read ? "Read" : "Unread" }}
+            </p>
+            <button
+              mat-stroked-button
+              (click)="readNotification(item)"
+              [disabled]="busy()"
+            >
+              View discussion
+            </button>
+          </article>
+        }
+        @if (!loading() && !notifications().length && !error()) {
+          <p class="surface">
+            {{
+              unread
+                ? "No unread notifications."
+                : "No notifications yet. Replies to your posts will appear here."
+            }}
+          </p>
+        }
+      }
+    } @else if (thread(); as t) {
+      <ng-container
+        [ngTemplateOutlet]="postCard"
+        [ngTemplateOutletContext]="{ $implicit: t.post, full: true }"
+      />
+      <section class="comments" aria-labelledby="comments-heading">
+        <h2 id="comments-heading">Discussion ({{ t.post.commentCount }})</h2>
+        @if (t.comments.length) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"
+            ><mat-label>Search comments</mat-label
+            ><input
+              matInput
+              [(ngModel)]="commentSearch"
+              name="commentSearch"
+              type="search"
+            /><mat-hint
+              >Search comment text or username in this discussion.</mat-hint
+            ></mat-form-field
+          >
+        }
+        @for (c of visibleComments(); track c.id) {
+          <article
+            class="surface comment"
+            [class.reply]="!!c.parentId"
+            [id]="'comment-' + c.id"
+            tabindex="-1"
+          >
+            <div class="author-line">
+              <ng-container
+                [ngTemplateOutlet]="avatar"
+                [ngTemplateOutletContext]="{ $implicit: c.author }"
+              />
+              <p class="metadata">
+                {{ c.author.username }}
+                @if (c.createdAt) {
+                  · {{ c.createdAt | date: "medium" }}
+                }
+                @if (c.editedAt) {
+                  · Edited
+                }
+                @if (c.parentId) {
+                  · Reply to {{ parentName(c) }}
+                }
+              </p>
+            </div>
+            <p class="body">
+              {{ c.deleted ? "This comment was deleted." : c.body }}
+            </p>
+            @if (!c.deleted) {
+              <div class="actions">
+                <button mat-button (click)="api.user() ? reply(c) : login()">
+                  Reply
+                </button>
+                @if (owner(c)) {
+                  <button
+                    mat-icon-button
+                    (click)="editComment(c)"
+                    aria-label="Edit comment"
+                    matTooltip="Edit comment"
+                  >
+                    <mat-icon fontIcon="edit" /></button
+                  ><button
+                    mat-icon-button
+                    (click)="removeComment(c)"
+                    [disabled]="busy()"
+                    aria-label="Delete comment"
+                    matTooltip="Delete comment"
+                  >
+                    <mat-icon fontIcon="delete_outline" />
+                  </button>
+                }
+              </div>
+            }
+          </article>
+        }
+        @if (!t.comments.length) {
+          <p>No comments yet. Start the discussion.</p>
+        }
+        @if (t.comments.length && !visibleComments().length) {
+          <p role="status">No comments match your search.</p>
+        }
+        @if (api.user()) {
+          <form class="surface comment-form" (ngSubmit)="sendComment()">
+            <h3>
+              {{
+                editingComment
+                  ? "Edit comment"
+                  : replyTo
+                    ? "Reply to " + replyTo.author.username
+                    : "Add a comment"
+              }}
+            </h3>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"
+              ><mat-label>Comment</mat-label
+              ><textarea
+                id="comment-body"
+                matInput
+                name="comment"
+                [(ngModel)]="comment"
+                rows="4"
+                required
+                maxlength="10000"
+              ></textarea>
+            </mat-form-field>
+            <div class="actions">
+              <button
+                mat-flat-button
+                type="submit"
+                [disabled]="busy() || !comment.trim()"
+              >
+                {{ editingComment ? "Save comment" : "Post comment" }}
+              </button>
+              @if (replyTo || editingComment) {
+                <button
+                  mat-button
+                  type="button"
+                  (click)="replyTo = null; editingComment = null; comment = ''"
+                >
+                  Cancel
+                </button>
+              }
+            </div>
+          </form>
+        } @else {
+          <p class="surface">
+            Sign in to join this discussion.
+            <button mat-stroked-button (click)="login()">Sign in</button>
+          </p>
+        }
+      </section>
+    } @else if (!routeIsThread()) {
+      <div class="search-toolbar">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><mat-label>Search posts</mat-label
+          ><input
+            matInput
+            name="q"
+            [ngModel]="q"
+            (ngModelChange)="searchChanged($event)"
+            maxlength="200"
+            type="search" /><mat-icon matSuffix fontIcon="search"
+        /></mat-form-field>
+        <button
+          mat-icon-button
+          (click)="openFilters()"
+          aria-label="Filter posts"
+          matTooltip="Filter posts"
+        >
+          <mat-icon fontIcon="tune" />
+        </button>
+      </div>
+      <mat-tab-group
+        class="categories"
+        aria-label="Post categories"
+        [selectedIndex]="
+          type === 'question'
+            ? 1
+            : type === 'discussion'
+              ? 2
+              : type === 'review'
+                ? 3
+                : 0
+        "
+        (selectedIndexChange)="category(categories[$event].value)"
+      >
+        @for (category of categories; track category.value) {
+          <mat-tab [label]="category.label" />
+        }
+      </mat-tab-group>
+      @if (mine && !api.user()) {
+        <div class="surface">
+          <p>Sign in to see and manage your posts.</p>
+          <button mat-flat-button (click)="login()">Sign in</button>
+        </div>
+      }
+      @for (post of posts(); track post.id) {
+        <ng-container
+          [ngTemplateOutlet]="postCard"
+          [ngTemplateOutletContext]="{ $implicit: post, full: false }"
+        />
+      }
+      @if (!loading() && !posts().length && !error() && (!mine || api.user())) {
+        <div class="surface">
+          <h2>No posts found</h2>
+          <p>Try another filter or start a new discussion.</p>
+        </div>
+      }
+    }
+    @if (loading()) {
+      <p role="status">Loading community…</p>
+    }
+    @if (
+      !thread() &&
+      !routeIsThread() &&
+      hasMore() &&
+      (!isNotifications || api.user())
+    ) {
+      <button mat-stroked-button (click)="load(true)" [disabled]="loading()">
+        Load more
+      </button>
+    }
+  </div>
+</section>
+<ng-template #postCard let-post let-full="full">
+  <article class="surface post" [class.feed-post]="!full">
+    @if (!full) {
+      <a
+        class="post-open"
+        [routerLink]="['/community/posts', post.id]"
+        [queryParams]="{ from: router.url }"
+        [attr.aria-labelledby]="'post-title-' + post.id"
+      ></a>
+    }
+    <div class="author-line">
+      <ng-container
+        [ngTemplateOutlet]="avatar"
+        [ngTemplateOutletContext]="{ $implicit: post.author }"
+      />
+      <p class="metadata">
+        {{ post.author.username }} · {{ post.createdAt | date: "medium" }}
+        @if (post.editedAt) {
+          · Edited
+        }
+      </p>
+      <span class="category"
+        ><mat-icon
+          [fontIcon]="
+            post.type === 'review'
+              ? 'rate_review'
+              : post.type === 'question'
+                ? 'help_outline'
+                : 'forum'
+          "
+        />{{
+          post.type === "review"
+            ? "Model review"
+            : post.type === "question"
+              ? "Question"
+              : "Discussion"
+        }}</span
+      >
+      @if (post.solved) {
+        <strong class="solved">Solved</strong>
+      }
+    </div>
+    <h2 [id]="'post-title-' + post.id">{{ post.title }}</h2>
+    @if (post.modelId) {
+      <p class="model-link">
+        @if (post.modelAvailable) {
+          <a [routerLink]="['/models', post.modelId]">{{
+            post.modelName || post.modelId
+          }}</a>
+        } @else {
+          <span
+            >{{ post.modelName || post.modelId }} · No longer in catalog</span
+          >
+        }
+      </p>
+    }
+    @if (post.type === "review") {
+      @if (full) {
+        <section class="review-ratings" aria-label="Model ratings">
+          <div class="overall-rating">
+            <span>Overall</span
+            ><strong>{{ post.overall }}<span> / 10</span></strong>
+          </div>
+          <dl class="aspect-ratings">
+            @for (metric of reviewMetrics; track metric.key) {
+              <div>
+                <dt>{{ metric.label }}</dt>
+                <dd>
+                  {{
+                    post[metric.key] === null
+                      ? "Not rated"
+                      : post[metric.key] + " / 10"
+                  }}
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+        <section class="experience" aria-label="Experience and setup">
+          <h3>Experience and setup</h3>
+          <dl class="experience-data">
+            @for (field of experienceFields; track field.key) {
+              @if (post[field.key]) {
+                <div [class.hardware-row]="field.key === 'hardware'">
+                  <dt>{{ field.label }}</dt>
+                  <dd>
+                    {{
+                      field.key === "accessMode"
+                        ? accessLabel(post[field.key])
+                        : post[field.key]
+                    }}
+                  </dd>
+                </div>
+              }
+            }
+          </dl>
+          @if (
+            !post.usage &&
+            !post.variant &&
+            !post.runtime &&
+            !post.accessMode &&
+            !post.hardware
+          ) {
+            <p class="metadata">No setup details shared.</p>
+          }
+        </section>
+      } @else {
+        <p class="rating">
+          <strong>Overall {{ post.overall }} / 10</strong>
+        </p>
+      }
+    }
+    <p class="body" [class.preview]="!full">{{ post.body }}</p>
+    <div class="post-actions">
+      <div class="actions">
+        <span class="like-action"
+          ><button
+            mat-icon-button
+            (click)="like(post)"
+            [attr.aria-pressed]="post.liked"
+            [disabled]="busy()"
+            [attr.aria-label]="post.liked ? 'Unlike post' : 'Like post'"
+            [matTooltip]="post.liked ? 'Unlike post' : 'Like post'"
+          >
+            <mat-icon
+              [fontIcon]="post.liked ? 'thumb_up' : 'thumb_up_off_alt'"
+            /></button
+          ><span>{{ post.likeCount }}</span></span
+        ><a
+          mat-button
+          [routerLink]="['/community/posts', post.id]"
+          [queryParams]="{ from: router.url }"
+          fragment="comments-heading"
+          ><mat-icon fontIcon="chat_bubble_outline" />Comments ({{
+            post.commentCount
+          }})</a
+        ><button
+          mat-icon-button
+          (click)="copyLink(post)"
+          aria-label="Copy link"
+          matTooltip="Copy link"
+        >
+          <mat-icon fontIcon="link" />
+        </button>
+      </div>
+      @if (owner(post)) {
+        <div class="actions owner-actions">
+          @if (post.type === "question") {
+            <button
+              mat-icon-button
+              (click)="solved(post)"
+              [disabled]="busy()"
+              [attr.aria-label]="post.solved ? 'Mark unsolved' : 'Mark solved'"
+              [matTooltip]="post.solved ? 'Mark unsolved' : 'Mark solved'"
+            >
+              <mat-icon
+                [fontIcon]="
+                  post.solved ? 'check_circle' : 'check_circle_outline'
+                "
+              />
+            </button>
+          }
+          <button
+            mat-icon-button
+            (click)="compose(post)"
+            aria-label="Edit post"
+            matTooltip="Edit post"
+          >
+            <mat-icon fontIcon="edit" /></button
+          ><button
+            mat-icon-button
+            (click)="removePost(post)"
+            [disabled]="busy()"
+            aria-label="Delete post"
+            matTooltip="Delete post"
+          >
+            <mat-icon fontIcon="delete_outline" />
+          </button>
+        </div>
+      }
+    </div>
+  </article>
+</ng-template>
+<ng-template #avatar let-author
+  ><span class="avatar" aria-hidden="true">
+    @if (author.avatarUrl) {
+      <img [src]="author.avatarUrl" alt="" width="32" height="32" />
+    } @else {
+      {{ initials(author.username) }}
+    }
+  </span></ng-template
+>
+<ng-template #actionDialog>
+  <h2 mat-dialog-title>{{ actionTitle }}</h2>
+  <mat-dialog-content
+    ><p>{{ actionDescription }}</p> </mat-dialog-content
+  ><mat-dialog-actions align="end"
+    ><button mat-button [mat-dialog-close]="false">Cancel</button
+    ><button mat-flat-button [mat-dialog-close]="true">
+      Delete
+    </button></mat-dialog-actions
+  >
+</ng-template>
+<ng-template #filterDialog>
+  <h2 mat-dialog-title>Filter posts</h2>
+  <mat-dialog-content class="filter-dialog">
+    <section aria-labelledby="sort-heading">
+      <h3 id="sort-heading">Sort posts</h3>
+      <mat-button-toggle-group aria-label="Sort posts" [(ngModel)]="filterSort"
+        ><mat-button-toggle value="trending">Trending</mat-button-toggle
+        ><mat-button-toggle value="latest">Latest</mat-button-toggle
+        ><mat-button-toggle value="unanswered"
+          >Unanswered questions</mat-button-toggle
+        ></mat-button-toggle-group
+      >
+    </section>
+    <section aria-labelledby="models-heading">
+      <h3 id="models-heading">Models</h3>
+      @if (filterModels.length) {
+        <mat-chip-set aria-label="Selected models">
+          @for (id of filterModels; track id) {
+            <mat-chip (removed)="toggleFilterModel(id, false)"
+              >{{ modelName(id)
+              }}<button
+                matChipRemove
+                [attr.aria-label]="'Remove ' + modelName(id)"
+              >
+                <mat-icon fontIcon="cancel" /></button
+            ></mat-chip>
+          }
+        </mat-chip-set>
+      }
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Search models</mat-label
+        ><input
+          matInput
+          [(ngModel)]="modelSearch"
+          maxlength="200"
+          type="search" /><mat-icon matSuffix fontIcon="search"
+      /></mat-form-field>
+      <div class="model-options" role="group" aria-label="Matching models">
+        @for (model of matchingModels(); track model.id) {
+          <mat-checkbox
+            [checked]="filterModels.includes(model.id)"
+            (change)="toggleFilterModel(model.id, $event.checked)"
+            [disabled]="
+              filterModels.length >= 100 && !filterModels.includes(model.id)
+            "
+            >{{ model.name }}</mat-checkbox
+          >
+        } @empty {
+          <p>No models match your search.</p>
+        }
+      </div>
+    </section>
+    <section aria-labelledby="families-heading">
+      <h3 id="families-heading">Model families</h3>
+      <mat-chip-listbox
+        aria-label="Model families"
+        multiple
+        [value]="filterFamilies"
+        (change)="filterFamilies = $event.value"
+      >
+        @for (family of catalogFamilies(); track family) {
+          <mat-chip-option [value]="family">{{ family }}</mat-chip-option>
+        }
+      </mat-chip-listbox>
+      @if (filterModels.length) {
+        <p class="metadata">
+          Specific model selections take priority over family filters.
+        </p>
+      }
+    </section>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end"
+    ><button mat-button [mat-dialog-close]="false">Cancel</button
+    ><button mat-flat-button [mat-dialog-close]="true">
+      Apply filters
+    </button></mat-dialog-actions
+  >
+</ng-template>

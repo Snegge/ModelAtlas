@@ -78,12 +78,12 @@ for (const width of [390, 768, 1440]) {
   await page.screenshot({path: "test-results/discover-details-"+width+".png",fullPage:true});
   await page.evaluate(() => scrollTo(0,0));
   await page.screenshot({path: "test-results/discover-"+width+".png"});
-  await page.locator(".discover-feature").getByRole("link", {name:"View model",exact:false}).click();
+  await page.locator(".discover-feature").getByRole("link", {name:"Details",exact:false}).click();
   await expect(page.locator(".detail-page")).toBeVisible();
   await page.screenshot({path:"test-results/model-"+width+".png"});
   await page.goto("/methodology");
   await expect(page.locator(".method-page")).toBeVisible();
-  await expect(page.locator('.method-page')).toContainText(`Excluded candidates (${catalog.importIssues.length})`);
+  await expect(page.locator('.method-page')).toContainText(`${catalog.releases.length} releases · ${catalog.artifacts.length} GGUF variants`);
   await page.screenshot({path:"test-results/method-"+width+".png"});
  });
 }

@@ -1,3 +1,4 @@
+import { ComparisonButtonComponent } from "./workspace/comparison-button.component";
 import { MatTabsModule } from "@angular/material/tabs";
 import { NgTemplateOutlet } from "@angular/common";
 import { MatButtonModule } from "@angular/material/button";
@@ -12,7 +13,7 @@ import { WorkspaceStore } from "./workspace/workspace.store";
 
 @Component({
   standalone: true,
-  imports: [MatTabsModule, NgTemplateOutlet, MatButtonModule, MatIconModule, FavouriteButtonComponent, RouterLink],
+  imports: [ComparisonButtonComponent, MatTabsModule, NgTemplateOutlet, MatButtonModule, MatIconModule, FavouriteButtonComponent, RouterLink],
   template: `
     <section class="discover-page" aria-labelledby="discover-title">
       <div class="discover-entry">
@@ -42,8 +43,8 @@ import { WorkspaceStore } from "./workspace/workspace.store";
             </div>
             <p class="discover-caveat">Memory is estimated, not a hardware guarantee. Speed and answer quality require your own tests; runtime compatibility is unverified.</p>
             <div class="discover-actions">
-              <a mat-flat-button class="discover-primary" [routerLink]="['/models', x.r.id]">View model <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></a>
-              <atlas-favourite-button [row]="x" />
+              <a mat-flat-button class="discover-primary" [routerLink]="['/models', x.r.id]">Details <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></a>
+              <atlas-favourite-button [row]="x" /><atlas-comparison-button [id]="x.a.id" />
               <button mat-stroked-button (click)="learn()">Learn more <mat-icon iconPositionEnd fontIcon="arrow_downward"></mat-icon></button>
             </div>
           } @else { <p role="status">{{ s.api.loading() ? 'Loading model information...' : 'Model information unavailable. Open Explorer to retry.' }}</p><a routerLink="/">Open Explorer</a> }
@@ -96,10 +97,10 @@ import { WorkspaceStore } from "./workspace/workspace.store";
             <p class="discover-caveat">Typical tasks: {{ pick().tasks }}.<br>Estimates are not measured performance. Runtime compatibility is unverified.<br>Hardware fit depends on context and runtime.<br>Popularity is not proof of quality for your task.</p>
             <div class="discover-actions">
               @if (row(); as x) {
-                <a mat-flat-button class="discover-primary" [routerLink]="['/models', x.r.id]">View model <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></a>
-                <atlas-favourite-button [row]="x" />
+                <a mat-flat-button class="discover-primary" [routerLink]="['/models', x.r.id]">Details <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></a>
+                <atlas-favourite-button [row]="x" /><atlas-comparison-button [id]="x.a.id" />
                 @if (s.favourites().length) {
-                  <a routerLink="/" fragment="model-catalog" (click)="s.favouritesOpen.set(true)">View favourites <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></a>
+                  <a routerLink="/favourites">View favourites <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></a>
                 }
               } @else { <a routerLink="/">Explore the catalog <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></a> }
             </div>

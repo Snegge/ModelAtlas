@@ -26,9 +26,6 @@ import { AtlasStore } from "./core/atlas.store";
       <section aria-labelledby="data"><h2 id="data">Sources and data status</h2>
         @if (store.coverage(); as c) {
           <p>{{ c.releaseCount }} releases · {{ c.artifactCount }} GGUF variants. Snapshot assembled {{ c.retrievedAt | date:'longDate':'UTC' }}.</p>
-          <mat-expansion-panel class="evidence-panel"><mat-expansion-panel-header><mat-panel-title>Excluded candidates ({{ c.importIssues.length }})</mat-panel-title></mat-expansion-panel-header><ul>
-            @for (issue of c.importIssues; track issue.repository) { <li>{{ issue.repository }}: {{ issue.reason }}</li> }
-          </ul></mat-expansion-panel>
         }
         <p>Hugging Face Hub supplies pinned model configuration, GGUF file sizes and recent download counts. Only complete, supported dense-transformer releases with an exact source mapping and a documented quality input are admitted.</p>
         <p>Retained benchmark evidence comes from the public <a href="https://huggingface.co/datasets/open-llm-leaderboard/results" target="_blank" rel="noreferrer">Open LLM Leaderboard results</a>.
@@ -59,7 +56,7 @@ import { AtlasStore } from "./core/atlas.store";
         <p>A speed estimate is only meaningful for a configuration that fits fully in GPU memory and respects the model's context limit. Otherwise the display states the constraint. An unselected GPU, pending calculations and failed requests have distinct messages; a slow but executable model still shows its estimated speed.</p>
         <p>Public <a href="https://github.com/ggml-org/llama.cpp/discussions/15013" target="_blank" rel="noreferrer">llama.cpp CUDA measurements</a> provide a plausibility check, but mostly use short-context Llama 2 Q4_0. They do not calibrate the catalog's K-quants, architectures or long contexts. Small models can be compute/launch limited and overestimated.</p>
       </section>
-      <section aria-labelledby="simulation"><h2 id="simulation">Chat simulation</h2><p>The prepared response demonstrates approximate streaming. It does not run a model or test answer quality. When no speed estimate is available, the reason is shown and simulation requires the explicit demo-rate option.</p></section>
+      <section aria-labelledby="simulation"><h2 id="simulation">Chat simulation</h2><p>The prepared response demonstrates approximate streaming. It does not run a model or test answer quality. When no speed estimate is available, the reason is shown and playback becomes available after selecting hardware with an available speed estimate.</p></section>
     </div></div>
   </article>`,
 })

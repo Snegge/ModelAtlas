@@ -1,0 +1,75 @@
+import { test, expect } from '@playwright/test';
+import { ids, profile, seed, stableApi, openPanel } from './comparison-fixture';
+
+for (const width of [390,768,1440]) test(`centered feedback and quiet tile actions at ${width}`,async({page})=>{
+  await page.setViewportSize({width,height:1000});await stableApi(page);
+  await seed(page,{profile,favourites:ids.slice(0,2),comparison:{ids:[],reference:null}});
+  await page.goto('/');
+  const trigger=page.locator('.global-comparison-trigger');
+  await expect(trigger).toHaveCSS('background-color','rgb(37, 99, 235)');
+  const recommendationDetails=page.locator('.recommendation:visible .details-link');
+  await expect(recommendationDetails).toHaveCSS('background-color',await trigger.evaluate(el=>getComputedStyle(el).backgroundColor));
+  await trigger.hover();await expect(trigger).toHaveCSS('background-color','rgb(29, 78, 216)');
+  const hoverColor=await trigger.evaluate(el=>getComputedStyle(el).backgroundColor);
+  await recommendationDetails.hover();await expect(recommendationDetails).toHaveCSS('background-color',hoverColor);
+  const gap=await trigger.evaluate(el=>{
+    const icon=el.querySelector('mat-icon')!.getBoundingClientRect();
+    const label=el.querySelector('.mdc-button__label')!.getBoundingClientRect();
+    return label.left-icon.right;
+  });expect(gap).toBeGreaterThanOrEqual(8);
+  const compare=page.locator('.new-catalog atlas-comparison-button button').first();
+  await compare.locator('mat-icon').hover();
+  await expect(compare).toHaveCSS('background-color','rgb(219, 234, 254)');
+  expect(await compare.evaluate(el=>getComputedStyle(el.querySelector('.mat-mdc-button-persistent-ripple')!,'::before').opacity)).toBe('0');
+  await compare.click();
+  await expect(compare).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Close favourites and comparison'}).click();
+  await expect(trigger).toBeVisible();
+  await page.locator('.new-catalog atlas-favourite-button button').first().click();
+  const snackbar=page.locator('.snackbar');await expect(snackbar).toBeVisible();
+  const center=async()=>snackbar.evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.left+r.width/2-innerWidth/2);});
+  expect(await center()).toBeLessThan(10);
+  await page.screenshot({path:`test-results/centered-snackbar-${width}.png`});
+  await openPanel(page);
+  await expect(snackbar).toBeVisible();expect(await center()).toBeLessThan(10);
+  await page.screenshot({path:`test-results/centered-snackbar-panel-${width}.png`});
+  await page.getByRole('button',{name:'Close favourites and comparison'}).click();
+  await page.getByRole('button',{name:'Dismiss notification'}).click();
+  await expect(page.locator('.recommendation:visible .details-link')).toHaveCSS('background-color','rgb(37, 99, 235)');
+  await page.getByRole('button',{name:'Tiles',exact:true}).click();
+  const details=page.locator('.tile-grid .details-link').first();
+  await expect(details).toHaveAttribute('mat-stroked-button','');
+  await expect(details).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await details.hover();await expect(details).toHaveCSS('background-color','rgb(219, 234, 254)');
+  await page.screenshot({path:`test-results/quiet-tile-actions-${width}.png`});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+for (const width of [390,768,1440]) test(`quiet saved actions and centered catalog actions at ${width}`,async({page})=>{
+  await page.setViewportSize({width,height:1000});await stableApi(page);
+  await seed(page,{profile,favourites:ids.slice(0,2),comparison:{ids:[],reference:null}});
+  await page.goto('/');
+  const cell=page.locator('.new-catalog td.catalog-actions').first();
+  const buttons=cell.locator('button');
+  const centered=await cell.evaluate(el=>{
+    const box=el.getBoundingClientRect();const controls=el.querySelectorAll('button');
+    const first=controls[0].getBoundingClientRect(),last=controls[1].getBoundingClientRect();
+    return Math.abs((first.left+last.right)/2-(box.left+box.right)/2);
+  });expect(centered).toBeLessThan(2);
+  await expect(page.locator('.new-catalog th.catalog-actions')).toHaveCSS('text-align','center');
+  await expect(buttons).toHaveCount(2);
+  await openPanel(page);
+  const saved=page.locator('.saved-panel-view .details-link').first();
+  await expect(saved).toHaveAttribute('mat-stroked-button','');
+  await expect(saved).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await saved.hover();await expect(saved).toHaveCSS('background-color','rgb(219, 234, 254)');
+  await page.screenshot({path:`test-results/quiet-saved-panel-${width}.png`});
+  await page.getByRole('button',{name:'Close favourites and comparison'}).click();
+  await page.goto('/favourites?view=saved');
+  const details=page.locator('.favourites-page .details-link').first();
+  await expect(details).toHaveAttribute('mat-stroked-button','');
+  await expect(details).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await details.focus();await expect(details).toBeFocused();
+  await page.screenshot({path:`test-results/quiet-saved-page-${width}.png`});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

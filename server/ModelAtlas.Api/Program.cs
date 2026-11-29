@@ -6,12 +6,25 @@ if (args.Length > 0 && args[0] == "--probe-hf")
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args);
+var seedDemo = args.Contains("--seed-demo", StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--seed-demo").ToArray());
+if (seedDemo)
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
 var sourceCatalog = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "../../data/catalog.json"));
 builder.Services.AddSingleton(new CatalogService(builder.Configuration["Catalog:Path"] ??
     (File.Exists(sourceCatalog) ? sourceCatalog : Path.Combine(AppContext.BaseDirectory, "Data", "catalog.json"))));
 builder.Services.AddSingleton<Estimator>();
+builder.AddAccounts();
 var app = builder.Build();
+if (seedDemo)
+{
+    Environment.ExitCode = await DemoSeed.RunCommandAsync(app);
+    await app.DisposeAsync();
+    return;
+}
+await app.UseAccountsAsync();
+app.MapAccounts();
+app.MapCommunity();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", estimatorVersion = Estimator.Version }));
 app.MapGet("/api/catalog", (CatalogService catalog, string? search, string? family, string? quantization) =>
 {

@@ -128,13 +128,14 @@ In your first terminal, from the repository root:
 **Windows PowerShell:**
 
 ```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
 dotnet run --project .\server\ModelAtlas.Api --urls http://127.0.0.1:5050
 ```
 
 **Linux or macOS:**
 
 ```sh
-dotnet run --project server/ModelAtlas.Api --urls http://127.0.0.1:5050
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project server/ModelAtlas.Api --urls http://127.0.0.1:5050
 ```
 
 Wait for a message like:
@@ -308,3 +309,11 @@ More project documentation: [design rationale](docs/DESIGN-RATIONALE.md), [usabi
 
 Read [the UI style guide](docs/STYLE-GUIDE.md) before changing the interface.
 [AGENTS.md](AGENTS.md) applies it to coding agents; `client/src/theme.css` owns design tokens.
+
+## Community and account operations
+
+To populate local accounts, posts and five reviews per catalog model, follow
+[Reproducible demo data](docs/DEMO-DATA.md). The seed command can be rerun on another
+device after synchronizing the repository.
+
+See [Community operations](docs/COMMUNITY-OPERATIONS.md) for the SQLite database, migrations, account email, moderation and backups.
