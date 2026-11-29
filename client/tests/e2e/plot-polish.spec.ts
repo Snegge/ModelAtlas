@@ -12,6 +12,10 @@ test("plot states, point selection and compact preview close", async ({ page }) 
   await page.getByLabel("Search model or provider").fill("SmolLM2-1.7B-Instruct");
   const point = page.locator(".plot-dot");
   await expect(point).toHaveCount(1);
+  await expect(point).toHaveCSS('width','24px');
+  await expect(point).toHaveCSS('height','24px');
+  await expect(point).toHaveCSS('border-top-width','0px');
+  await expect(point).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await expect(page.locator(".plot-empty")).toHaveCount(0);
   await point.focus();
   await page.keyboard.press("Enter");
@@ -26,10 +30,10 @@ test("plot states, point selection and compact preview close", async ({ page }) 
   await page.screenshot({ path: "test-results/plot-polished.png" });
   await page.getByRole("button", { name: "Bars", exact: true }).click();
   await page.locator(".score-row").click();
-  const panel = (await page.locator(".preview").boundingBox())!;
-  const button = (await close.boundingBox())!;
-  expect(Math.abs(panel.x + panel.width - button.x - button.width - 9)).toBeLessThan(2);
-  expect(Math.abs(button.y - panel.y - 9)).toBeLessThan(2);
+  await expect.poll(() => page.locator('.preview').evaluate(el => {
+    const panel = el.getBoundingClientRect(), button = el.querySelector('.preview-close')!.getBoundingClientRect();
+    return Math.max(Math.abs(panel.right - button.right - 9), Math.abs(button.top - panel.top - 9));
+  })).toBeLessThan(2);
   await close.click();
   await expect(page.locator(".preview")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });

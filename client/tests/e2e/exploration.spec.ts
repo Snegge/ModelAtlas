@@ -79,7 +79,7 @@ test("clean catalog views preserve search and chart comparisons", async ({
   await expect(page.locator(".new-catalog th")).toHaveCount(7);
   await expect(page.locator(".new-catalog tbody button").first()).toBeVisible();
   await addFromBars(page, 0);
-  await expect(page.locator(".favourites-panel article")).toHaveCount(1);
+  await expect(page.locator(".global-comparison-panel article")).toHaveCount(1);
   await page.getByLabel("Search model or provider").fill("Qwen");
   for (const name of ["Tiles", "Bars", "Plot", "Table"]) {
     await view(page, name);
@@ -88,10 +88,10 @@ test("clean catalog views preserve search and chart comparisons", async ({
     );
     if (name === "Bars" || name === "Plot")
       await expect(
-        page.locator(".catalog-favourites-trigger"),
+        page.locator(".global-comparison-trigger"),
       ).toBeVisible();
     else
-      await expect(page.locator(".catalog-favourites-trigger")).toBeVisible();
+      await expect(page.locator(".global-comparison-trigger")).toBeVisible();
     if (name === "Tiles") {
       await expect(page.locator(".model-tile details")).toHaveCount(0);
       await expect(
@@ -133,14 +133,13 @@ test("profiles, automatic specifications and All tasks recommendations stay inde
   await expect(page.locator(".recommendation-reason")).toContainText(
     "original-model quality",
   );
-  await page.getByRole("button", { name: "Start simulation" }).click();
-  await expect(page.locator(".chat-output")).not.toBeEmpty();
-  await page.getByRole("button", { name: "Stop", exact: true }).click();
-  const text = await page.locator(".chat-output").textContent();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("region", {name:"Simulated chat"})).toContainText("Write a Python function");
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByRole("button", {name:"Play", exact:true})).toBeVisible();
+  const text = await page.getByRole("region", {name:"Simulated chat"}).textContent();
   await page.waitForTimeout(250);
-  expect(await page.locator(".chat-output").textContent()).toEqual(text);
-  await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(page.locator(".chat-output")).toContainText("Your prepared response will appear here");
+  expect(await page.getByRole("region", {name:"Simulated chat"}).textContent()).toEqual(text);
   await page.getByRole("navigation", { name:"Main navigation" }).getByRole("link", { name: "Explorer", exact: true }).click();
   await expect(page.getByLabel("Search model or provider")).toHaveValue("Qwen");
 });
@@ -151,34 +150,34 @@ test("unlimited favourites, exact variants and persistence through the chart pre
   await boot(page);
   for (let i = 0; i < 3; i++) {
     await addFromBars(page, i);
-    await expect(page.locator(".favourites-panel article")).toHaveCount(i + 1);
+    await expect(page.locator(".global-comparison-panel article")).toHaveCount(i + 1);
   }
   await addFromBars(page, 3);
-  await expect(page.locator(".favourites-panel article")).toHaveCount(4);
+  await expect(page.locator(".global-comparison-panel article")).toHaveCount(4);
   const first = await page
-    .locator(".favourites-panel .summary-heading > a")
+    .locator(".global-comparison-panel .saved-card .summary-heading > a")
     .first()
     .textContent();
   await view(page, "Table");
-  await expect(page.locator(".catalog-favourites-trigger")).toBeVisible();
+  await expect(page.locator(".global-comparison-trigger")).toBeVisible();
   await chooseVariant(page.locator('.new-catalog mat-select').first(), 'Q8_0');
   await view(page, "Bars");
   expect(
-    await page.locator(".favourites-panel .summary-heading > a").first().textContent(),
+    await page.locator(".global-comparison-panel .saved-card .summary-heading > a").first().textContent(),
   ).toEqual(first);
   await expect(
-    page.locator(".favourites-panel .saved-variant").first(),
+    page.locator(".global-comparison-panel .saved-variant").first(),
   ).toContainText("Q4_K_M");
   await page.reload();
   await view(page, "Bars");
-  await expect(page.locator(".favourites-panel article")).toHaveCount(4);
-  await page.locator(".catalog-favourites-trigger").click();
+  await expect(page.locator(".global-comparison-panel article")).toHaveCount(4);
+  await page.locator(".global-comparison-trigger").click();
   await page
-    .locator(".favourites-panel article")
+    .locator(".global-comparison-panel article")
     .first()
     .getByRole("button", { name: /Remove/ })
     .click();
-  await expect(page.locator(".favourites-panel article")).toHaveCount(3);
+  await expect(page.locator(".global-comparison-panel article")).toHaveCount(3);
 });
 
 test("incomplete hardware and unknown model routes are explicit", async ({ page }) => {
@@ -210,9 +209,9 @@ test("desktop and mobile accessibility, drawer and screenshots", async ({
     ),
   ).toBe(true);
   await view(page, "Plot");
-  await page.locator(".catalog-favourites-trigger").click();
-  await expect(page.locator(".catalog-favourites-trigger")).toHaveAttribute("aria-expanded", "true");
-  await page.locator(".catalog-favourites-trigger").click();
+  await page.locator(".global-comparison-trigger").click();
+  await expect(page.locator(".global-comparison-trigger")).not.toBeVisible();
+  await page.getByRole("button", {name:"Close favourites and comparison"}).click();
   await page.getByRole("button", {name:"Table",exact:true}).focus();
   await page.keyboard.press("Tab");
   expect(
@@ -237,7 +236,7 @@ test("full GPU placement, context and variant changes use shared estimates", asy
   await expect(row.locator("td").nth(4)).toContainText("Insufficient VRAM");
   await expect(row.locator("td").nth(5)).toContainText("0 / 100");
   await addFromBars(page, 0);
-  await expect(page.locator(".favourites-panel article")).toHaveCount(1);
+  await expect(page.locator(".global-comparison-panel article")).toHaveCount(1);
   await view(page, "Table");
   await chooseVariant(row.getByLabel('Variant'), 'Q8_0');
   await view(page, "Bars");
@@ -252,9 +251,9 @@ test("full GPU placement, context and variant changes use shared estimates", asy
     "4K tokens requested",
   );
   await expect(
-    page.locator(".favourites-panel .saved-variant"),
+    page.locator(".global-comparison-panel .saved-variant"),
   ).toContainText("Q4_K_M");
-  await expect(page.locator(".favourites-panel")).toContainText(
+  await expect(page.locator(".global-comparison-panel")).toContainText(
     "GiB estimated",
   );
 });
@@ -346,11 +345,11 @@ test("intro hierarchy, detached carousel arrows and flush comparison panel", asy
     "Recommendation 1 of 5",
   );
   await view(page, "Bars");
-  await page.locator(".catalog-favourites-trigger").click();
-  const panel = await page.locator(".favourites-panel").boundingBox();
+  await page.locator(".global-comparison-trigger").click();
+  const panel = await page.locator(".global-comparison-panel").boundingBox();
   const catalog = await page.locator(".catalog-workspace").boundingBox();
   expect(panel!.x).toBeGreaterThan(catalog!.x + catalog!.width);
-  expect(Math.abs(panel!.y - catalog!.y)).toBeLessThan(2);
+  expect(panel!.y).toBe(0);
 });
 
 test("bar detail rail, plot preview and compact tiles", async ({ page }) => {

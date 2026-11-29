@@ -1,0 +1,255 @@
+<section
+  class="surface reviews-section"
+  id="model-reviews"
+  aria-labelledby="reviews-heading"
+>
+  <header class="review-heading">
+    <div>
+      <h2 id="reviews-heading">Community reviews</h2>
+      <p class="muted">Experiences from the community · rated out of 10</p>
+    </div>
+    <button
+      mat-flat-button
+      [disabled]="loading() || !api.user()"
+      (click)="compose()"
+    >
+      {{ ratings()?.myReviewId ? "Edit your review" : "Write a review"
+      }}<mat-icon iconPositionEnd fontIcon="rate_review" />
+    </button>
+  </header>
+  @if (error()) {
+    <p role="alert" class="review-error">
+      {{ error() }} <button mat-stroked-button (click)="load()">Retry</button>
+    </p>
+  }
+  @if (loading()) {
+    <p role="status">Loading reviews…</p>
+  }
+  @if (ratings(); as summary) {
+    <div class="rating-summary">
+      <div class="overall-summary">
+        <span class="muted">Overall satisfaction</span>
+        <div class="rating-number">
+          {{
+            summary.overall.average === null
+              ? "Not rated yet"
+              : (summary.overall.average | number: "1.1-1")
+          }}
+          @if (summary.overall.average !== null) {
+            <small> / 10</small>
+          }
+        </div>
+        <p class="muted">
+          {{ summary.overall.count }}
+          {{ summary.overall.count === 1 ? "review" : "reviews" }}
+        </p>
+        <div class="rating-distribution" aria-label="Rating distribution">
+          @for (count of summary.distribution; track $index) {
+            <div class="distribution-row">
+              <span>{{ $index + 1 }}</span
+              ><mat-progress-bar
+                mode="determinate"
+                [value]="(count / (summary.overall.count || 1)) * 100"
+                [attr.aria-label]="
+                  $index + 1 + ' out of 10: ' + count + ' reviews'
+                "
+              /><span>{{ count }}</span>
+            </div>
+          }
+        </div>
+      </div>
+      <div class="aspect-summary">
+        <h3>Detailed rating</h3>
+        @for (metric of aspects; track metric.key) {
+          <div class="aspect">
+            <span>{{ metric.label }}</span
+            ><strong>{{
+              summary[metric.key].average === null
+                ? "Not rated yet"
+                : (summary[metric.key].average | number: "1.1-1") + " / 10"
+            }}</strong
+            ><small>{{ summary[metric.key].count }} ratings</small>
+          </div>
+        }
+      </div>
+    </div>
+  }
+  <div class="review-heading review-toolbar">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"
+      ><mat-label>Review order</mat-label
+      ><mat-select [value]="sort()" (selectionChange)="sort.set($event.value)"
+        ><mat-option value="latest">Latest</mat-option
+        ><mat-option value="highest">Highest rating</mat-option
+        ><mat-option value="lowest">Lowest rating</mat-option></mat-select
+      ></mat-form-field
+    >
+    <a
+      mat-button
+      routerLink="/community"
+      [queryParams]="{ modelId: modelId(), type: 'review' }"
+      >All reviews in Community<mat-icon
+        iconPositionEnd
+        fontIcon="arrow_forward"
+    /></a>
+  </div>
+  @for (review of reviews(); track review.id) {
+    <article class="review">
+      <div class="review-author">
+        @if (review.author.avatarUrl) {
+          <img class="review-avatar" [src]="review.author.avatarUrl" alt="" />
+        } @else {
+          <span class="review-avatar" aria-hidden="true">{{
+            review.author.username.slice(0, 2).toUpperCase()
+          }}</span>
+        }
+        <span
+          >{{ review.author.username
+          }}<small
+            >{{ review.createdAt | date: "mediumDate" }}
+            @if (review.editedAt) {
+              · Edited
+            }
+          </small></span
+        >
+        <span class="review-category"
+          ><mat-icon fontIcon="rate_review" />Model review</span
+        >
+      </div>
+      <h3 class="review-title">
+        <a [routerLink]="['/community/posts', review.id]">{{ review.title }}</a>
+      </h3>
+      <p class="review-score">
+        Overall <strong>{{ review.overall }} <small>/ 10</small></strong>
+      </p>
+      <dl class="review-aspects">
+        @for (metric of aspects; track metric.key) {
+          @if (review[metric.key] !== null) {
+            <div>
+              <dt>{{ metric.label }}</dt>
+              <dd>{{ review[metric.key] }} / 10</dd>
+            </div>
+          }
+        }
+      </dl>
+      @if (
+        review.variant ||
+        review.usage ||
+        review.runtime ||
+        review.accessMode ||
+        review.hardware
+      ) {
+        <section class="review-context">
+          <h4>Experience and setup</h4>
+          <dl>
+            @if (review.variant) {
+              <div>
+                <dt>Variant</dt>
+                <dd>{{ review.variant }}</dd>
+              </div>
+            }
+            @if (review.usage) {
+              <div>
+                <dt>Usage</dt>
+                <dd>{{ review.usage }}</dd>
+              </div>
+            }
+            @if (review.runtime) {
+              <div>
+                <dt>Runtime</dt>
+                <dd>{{ review.runtime }}</dd>
+              </div>
+            }
+            @if (review.accessMode) {
+              <div>
+                <dt>Access</dt>
+                <dd>
+                  {{
+                    review.accessMode === "local"
+                      ? "Tested locally"
+                      : "Used via a hosted service"
+                  }}
+                </dd>
+              </div>
+            }
+            @if (review.hardware) {
+              <div class="hardware-row">
+                <dt>Hardware</dt>
+                <dd>{{ review.hardware }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+      }
+      <p class="review-body">{{ review.body }}</p>
+      <div class="review-actions">
+        <span class="like-action"
+          ><button
+            mat-icon-button
+            [attr.aria-label]="review.liked ? 'Unlike post' : 'Like post'"
+            [attr.aria-pressed]="review.liked"
+            [disabled]="busy()"
+            (click)="like(review)"
+          >
+            <mat-icon
+              [fontIcon]="review.liked ? 'thumb_up' : 'thumb_up_off_alt'"
+            /></button
+          ><span>{{ review.likeCount }}</span></span
+        >
+        <a mat-button [routerLink]="['/community/posts', review.id]"
+          >Comments ({{ review.commentCount }})</a
+        >
+        <button
+          mat-icon-button
+          aria-label="Copy link"
+          matTooltip="Copy link"
+          (click)="copy(review)"
+        >
+          <mat-icon fontIcon="link" />
+        </button>
+        @if (api.user() && review.author.id === api.user()?.id) {
+          <div class="owner-actions">
+            <button
+              mat-icon-button
+              aria-label="Edit review"
+              matTooltip="Edit review"
+              (click)="compose(review)"
+            >
+              <mat-icon fontIcon="edit" /></button
+            ><button
+              mat-icon-button
+              aria-label="Delete review"
+              matTooltip="Delete review"
+              [disabled]="busy()"
+              (click)="remove(review)"
+            >
+              <mat-icon fontIcon="delete_outline" />
+            </button>
+          </div>
+        }
+      </div>
+    </article>
+  } @empty {
+    @if (!loading() && !error()) {
+      <p class="empty-reviews">
+        No reviews yet. Share your experience with this model.
+      </p>
+    }
+  }
+  @if (hasMore()) {
+    <button mat-stroked-button [disabled]="loading()" (click)="load(true)">
+      Load more reviews
+    </button>
+  }
+</section>
+<ng-template #deleteDialog
+  ><h2 mat-dialog-title>Delete your review?</h2>
+  <mat-dialog-content
+    >The review will be removed from the community and rating
+    averages.</mat-dialog-content
+  ><mat-dialog-actions align="end"
+    ><button mat-button [mat-dialog-close]="false">Cancel</button
+    ><button mat-button [mat-dialog-close]="true">
+      Delete
+    </button></mat-dialog-actions
+  ></ng-template
+>

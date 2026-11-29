@@ -46,7 +46,7 @@ dd { font-size: var(--text-title); font-weight: var(--weight-semibold); color: v
 .discover-transition { align-self: center; display: inline-block; color: var(--muted); padding: var(--space-12); }
 .discover-filters { scroll-margin-top: var(--space-16); }
 .discover-layout { scroll-margin-top: var(--space-24); align-items: start; }
-.discover-feature { position: static; min-width: 0; }
+.discover-feature { position: sticky; top: calc(var(--space-64) + var(--space-32)); min-width: 0; }
 .discover-shortlist button[aria-pressed="true"] { box-shadow: inset 3px 0 var(--primary); }
 .discover-description, .discover-reason { max-width: 65ch; line-height: 1.65; }
 @media(max-width: 650px) { .highlight-card { padding: var(--space-20) var(--space-16); } .highlight-carousel { grid-template-columns: 36px minmax(0, 1fr) 36px; gap: var(--space-8); } .highlight-card h2 { font-size: var(--text-title); } .carousel-controls { gap: var(--space-12); } .discover-feature { position: static; } .discover-shortlist { max-height: 420px; overflow-y: auto; } }

@@ -13,6 +13,14 @@
         <header class="model-hero">
         <p class="eyebrow">MODEL / {{ x.r.publisher }}</p>
         <h1 id="model-title">{{ x.r.name }}</h1>
+        <a class="model-community-rating" [routerLink]="[]" fragment="model-reviews" aria-label="View community reviews">
+          <mat-icon fontIcon="rate_review"/>
+          @if(communityRating();as rating){
+            <strong>{{rating.overall.average?.toFixed(1) ?? 'Not rated yet'}}@if(rating.overall.average !== null){<small> / 10</small>}</strong>
+            <span>Community rating<small>{{rating.overall.count}} {{rating.overall.count === 1 ? 'review' : 'reviews'}}</small></span>
+          } @else {<span>Community rating<small>See reviews</small></span>}
+          <mat-icon fontIcon="arrow_forward"/>
+        </a>
         <p>
           {{ x.r.family }} language model from {{ x.r.publisher }}. Explore the
           exact downloadable variants and evaluate them with your own task.
@@ -28,6 +36,7 @@
           <a [routerLink]="[]" fragment="model-evidence">Evidence</a>
           <a [routerLink]="[]" fragment="model-files">Files & sources</a>
           <a [routerLink]="[]" fragment="model-simulation">Simulation</a>
+          <a [routerLink]="[]" fragment="model-reviews">Community reviews</a>
         </nav>
         <div class="model-layout">
         <aside class="model-fit surface" id="model-fit" aria-labelledby="fit-heading">
@@ -42,7 +51,7 @@
         <section class="surface evidence-section" id="model-evidence" aria-labelledby="evidence-heading">
           <p class="eyebrow">KNOW WHAT YOU'RE COMPARING</p>
           <h2 id="evidence-heading">Quality & benchmark evidence</h2>
-          <p class="evidence-notice"><strong>Original-model quality input: {{ x.r.qualityRating.score }} / 100.</strong> {{ x.r.qualityRating.note }} Quantization effects have not been measured.</p>
+          <p class="evidence-notice"><strong>Original-model quality input: {{ x.r.qualityRating.score.toFixed(0) }} / 100.</strong> {{ x.r.qualityRating.note }} Quantization effects have not been measured.</p>
           <p>{{ x.r.qualityRating.basis === 'external-curated' ? 'Attributed editorial rating, not a measured benchmark index.' : 'Reference benchmark index.' }} Source checked {{ x.r.qualityRating.asOf | date:'longDate':'UTC' }}.</p>
           <a [href]="x.r.qualityRating.sourceUrl" target="_blank" rel="noopener noreferrer">Quality source <mat-icon fontIcon="open_in_new"></mat-icon></a>
           <p>Task tags: {{ x.r.tasks.join(', ') }}. Tags describe intended uses, not measured task scores. <a [href]="x.r.taskSource" target="_blank" rel="noopener noreferrer">Task evidence</a></p>
@@ -55,9 +64,9 @@
           </table>
           <p>Evaluated {{ ref.evaluatedAt | date:'longDate':'UTC' }} · retrieved {{ ref.retrievedAt | date:'longDate':'UTC' }} · {{ ref.precision }}.</p>
           <p>Evaluation revision: <code>{{ ref.modelRevision }}</code></p>
-          <a [href]="ref.sourceUrl" target="_blank" rel="noopener noreferrer">Pinned evaluation results <mat-icon fontIcon="open_in_new"></mat-icon></a>
+          <div class="evidence-links"><a [href]="ref.sourceUrl" target="_blank" rel="noopener noreferrer">Pinned evaluation results <mat-icon fontIcon="open_in_new"></mat-icon></a></div>
           }
-          <a routerLink="/methodology" fragment="score">Reference index and conditions</a>
+          <div class="evidence-links"><a routerLink="/methodology" fragment="score">Reference index and conditions</a></div>
         </section>
         @if (rank() && recommendedDetail()) {
           @let rec = recommendedDetail()!;
@@ -100,43 +109,9 @@
             }
           </mat-expansion-panel>
         </section>
-        <section class="surface mock-chat" id="model-simulation">
-          <p class="eyebrow">A FEEL FOR THE PACE</p>
-          <h2>Try a simulated response</h2>
-          <p>
-            Prepared response · no inference. Timing uses the speed captured at
-            Start. Approximate token count = characters / 4; words are not
-            counted as exact tokens.
-          </p>
-          <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"><mat-label>Example prompt</mat-label><select matNativeControl (change)="prompt.set($any($event.target).value)">
-              <option>Explain quantization simply.</option>
-              <option>How should I test a local model?</option>
-            </select></mat-form-field><mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"><mat-label>Your prompt</mat-label><textarea matInput
-              [value]="prompt()"
-              (input)="prompt.set($any($event.target).value)"
-            ></textarea></mat-form-field>
-          <p>All prompts use the same prepared demonstration response.</p>
-          @if (!x.speed) {
-            <p>{{ x.speedMessage }}. The demo rate does not represent performance on your hardware.</p>
-            <mat-checkbox [checked]="demoRate()" (change)="demoRate.set($event.checked)">Use explicit demo speed: 12 approximate tokens/s</mat-checkbox>
-          }
-          <div class="actions">
-            <button mat-stroked-button
-              (click)="start()"
-              [disabled]="running() || (!x.speed && !demoRate())"
-            >
-              Start simulation</button
-            ><button mat-stroked-button (click)="stop()" [disabled]="!running()">Stop</button
-            ><button mat-stroked-button (click)="resetChat()">Reset</button>
-          </div>
-          <p>
-            Simulation rate: {{ simulationRate() ?? "not started" }} approximate
-            tokens/s · {{ (output().length / 4).toFixed(0) }} approximate tokens
-            · {{ (ticks() / 10).toFixed(1) }} s
-          </p>
-          <div class="chat-output" role="region" aria-label="Simulated response" tabindex="0">{{ output() || "Your prepared response will appear here when you start the simulation." }}</div>
-        </section>
+        <atlas-simulation [row]="x" />
         </div>
+        <atlas-model-reviews [modelId]="x.r.id" (summaryChange)="communityRating.set($event)" />
       </section>
     } @else if (!s.api.loading()) {
       <h1>Model not found</h1>
@@ -150,7 +125,7 @@
       </div>
       <form class="hardware-form" aria-labelledby="hardware-heading" (submit)="$event.preventDefault()">
         <h2 id="hardware-heading">Your hardware</h2>
-        <mat-form-field class="gpu-field" appearance="outline" floatLabel="always" subscriptSizing="dynamic">
+        <mat-form-field class="gpu-field" appearance="fill" floatLabel="always" subscriptSizing="dynamic">
           <mat-label>Graphics card</mat-label>
           <input matInput aria-label="GPU profile (searchable)" [matAutocomplete]="gpuOptions"
             [formControl]="gpuInput"
@@ -167,10 +142,10 @@
           <div><span>VRAM</span><output>{{ s.profile().vram ?? '—' }} GiB</output></div>
           <div><span>Memory bandwidth</span><output>{{ s.profile().bandwidth ?? '—' }} GB/s</output></div>
         </div>
-        <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"><mat-label>System RAM · GiB (optional)</mat-label>
+        <mat-form-field appearance="fill" floatLabel="always" subscriptSizing="dynamic"><mat-label>System RAM · GiB (optional)</mat-label>
           <input matInput aria-label="System RAM · GiB" type="number" min="0" max="2048" [value]="s.profile().ram" (input)="s.number('ram', $any($event.target).value)" />
         </mat-form-field>
-        <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"><mat-label>Requested context · K tokens</mat-label>
+        <mat-form-field appearance="fill" floatLabel="always" subscriptSizing="dynamic"><mat-label>Requested context · K tokens</mat-label>
           <input matInput aria-label="Requested context · K tokens" type="number" min="0.25" max="1024" step="0.25" [value]="s.profile().context / 1024" (input)="s.number('context', $any($event.target).value)" />
         </mat-form-field>
         <p class="small muted">RAM is a host-memory planning hint. Models must fit fully in VRAM.</p>
@@ -233,7 +208,7 @@
         }
       </section>
     </section>
-    <div class="catalog-layout" id="model-catalog" [class.favourites-expanded]="s.favouritesOpen()">
+    <div class="catalog-layout" id="model-catalog">
       <section class="surface catalog-workspace">
         <div class="section-heading">
           <div>
@@ -268,6 +243,8 @@
             }
           </div>
         </div>
+        @if (s.chartView()) { <mat-checkbox [checked]="s.comparisonOnly()" (change)="s.comparisonOnly.set($event.checked)">Comparison only</mat-checkbox>
+          <p class="small">Comparison labels A–D follow the selection order. Selected variants outside the current catalog filter remain included.</p> }
         <div
           class="catalog-body"
           [class.with-side-preview]="s.view() === 'Bars' && s.preview()"
@@ -348,7 +325,7 @@
 </ng-container>
 <ng-container matColumnDef="actions">
 <th mat-header-cell *matHeaderCellDef class="catalog-actions" >Actions</th>
-<td mat-cell *matCellDef="let x" class="catalog-actions"><atlas-favourite-button [row]="x" /></td>
+<td mat-cell *matCellDef="let x" class="catalog-actions"><atlas-favourite-button [row]="x" /><atlas-comparison-button [id]="x.a.id" /></td>
 </ng-container>
 <tr mat-header-row *matHeaderRowDef="tableColumns"></tr>
 <tr mat-row *matRowDef="let row; columns: tableColumns"></tr>
@@ -371,18 +348,14 @@
               }
               @case ("Bars") {
                 <div class="score-bars">
-                  @for (x of s.visible(); track x.r.id) {
-                    <button [matTooltip]="scoreHint" class="score-row" (click)="openPreview(x.a.id)">
-                      <span>{{ x.r.name }} · {{ x.a.quantization }}</span
-                      ><span class="bar-track">
-                        @if (x.score !== null) {
-                          <span
-                            class="score-fill"
-                            [style.width.%]="x.score"
-                          ></span>
-                        }</span
-                      ><b>{{ x.scoreText }}</b>
-                    </button>
+                  @for (x of s.chartRows(); track x.a.id) {
+                    <div class="score-entry" [class.in-comparison]="s.comparisons().includes(x.a.id)" [attr.data-artifact]="x.a.id">
+                      <button [matTooltip]="scoreHint" class="score-row" (click)="openPreview(x.a.id)">
+                        <span>{{ s.letter(x.a.id) }} {{ x.r.name }} · {{ x.a.quantization }}</span>
+                        <span class="bar-track">@if (x.score !== null) { <span class="score-fill" [style.width.%]="x.score"></span> }</span>
+                        <b>{{ x.scoreText }}</b>
+                      </button>
+                    </div>
                   }
                 </div>
               }
@@ -399,10 +372,10 @@
                   >
                     <span class="axis-y">Quality input <span>/ 100</span></span>
                     <div class="plot-area">
-                    @for (tick of [0, 50, 100, 150, 200]; track tick) {
+                    @for (tick of plotTicks(); track tick) {
                       <span
                         class="plot-tick-x"
-                        [style.left.%]="tick / 2"
+                        [style.left.%]="tick / plotMax() * 100"
                         >{{ tick }}</span
                       >
                     }
@@ -418,14 +391,15 @@
                         class="plot-dot"
                         [class.is-selected]="s.preview() === x.a.id"
                         [attr.aria-pressed]="s.preview() === x.a.id"
-                        [class.label-left]="x.speed!.typical > 100"
+                        [class.label-left]="x.speed!.typical > plotMax() / 2"
+                        [class.in-comparison]="s.comparisons().includes(x.a.id)"
                         [style.left.%]="
-                          clamp(x.speed!.typical) / 2
+                          x.speed!.typical / plotMax() * 100
                         "
                         [style.bottom.%]="x.q"
-                        (click)="openPreview(x.a.id)"
+                        (click)="choosePoint(x.a.id)"
                         [attr.aria-label]="
-                          x.r.name +
+                          s.letter(x.a.id) + ' ' + x.r.name +
                           ' ' +
                           x.a.quantization +
                           ' quality ' +
@@ -434,7 +408,7 @@
                           x.speedText
                         "
                       >
-                        <span class="point-mark" aria-hidden="true"></span>
+                        <span class="point-mark" aria-hidden="true"></span><b class="point-letter">{{ s.letter(x.a.id) }}</b>
                         <span class="point-label"><strong>{{ x.r.name }}</strong><span>{{ x.a.quantization }} · {{ x.speedText }} tokens/s</span></span>
                       </button>
                     }
@@ -445,7 +419,16 @@
                     <span class="axis-x">Estimated speed <span>· tokens/s <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></span></span>
                   </div>
                 </div>
-                <div class="plot-footer"><span>{{ plotted().length }} plotted · {{ s.visible().length - plotted().length }} without an estimate (see reasons in Table view)</span><span>Typical estimate · Linear scale · Values above 200 at boundary</span></div>
+                <div class="plot-footer"><span>{{ plotted().length }} plotted · {{ missingSpeed().length }} without an estimate (reasons below)</span><span>Typical estimate · Linear scale · Axis includes all displayed speeds</span></div>
+                @if (plotChoices().length > 1) {
+                  <section class="overlap-choices" aria-label="Overlapping variants"><h3>Overlapping variants</h3>
+                    @for (id of plotChoices(); track id) { <button mat-stroked-button (click)="openPreview(id)">{{ s.letter(id) }} {{ s.name(id) }}</button> }
+                  </section>
+                }
+                <ul class="plot-selection-key">@for (id of s.comparisons(); track id) { <li>{{ s.letter(id) }} · {{ s.name(id) }} {{ s.outsideFilter(id) ? '· outside catalog filter' : '' }}</li> }</ul>
+                @if (missingSpeed().length) { <mat-expansion-panel class="missing-speed workspace-disclosure"><mat-expansion-panel-header><mat-panel-title>Variants without speed estimates ({{ missingSpeed().length }})</mat-panel-title></mat-expansion-panel-header>
+                  @for (x of missingSpeed(); track x.a.id) { <p><button mat-button (click)="openPreview(x.a.id)">{{ s.letter(x.a.id) }} {{ s.name(x.a.id) }}</button> {{ x.speedMessage }}</p> }
+                </mat-expansion-panel> }
               }
             }
           </div>
@@ -486,16 +469,6 @@
           }
         </div>
       </section>
-      <div class="favourites-sidebar" [class.is-open]="s.favouritesOpen()">
-        <button mat-stroked-button class="catalog-favourites-trigger" aria-controls="catalog-favourites"
-          [attr.aria-expanded]="s.favouritesOpen()" (click)="s.favouritesOpen.set(!s.favouritesOpen())">
-          <mat-icon [fontIcon]="s.favouritesOpen() ? 'chevron_right' : 'chevron_left'"></mat-icon>
-          <span class="rail-label"><span>Favourites</span><span class="rail-count">{{ s.favourites().length }}</span></span>
-        </button>
-        <div class="favourites-slide" [attr.inert]="s.favouritesOpen() ? null : ''" [attr.aria-hidden]="!s.favouritesOpen()">
-          <atlas-favourites />
-        </div>
-      </div>
 
     </div>
   }

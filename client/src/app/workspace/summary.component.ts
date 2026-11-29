@@ -1,3 +1,4 @@
+import { ComparisonButtonComponent } from "./comparison-button.component";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { MatExpansionModule } from "@angular/material/expansion";
 import { MatButtonModule } from "@angular/material/button";
@@ -11,7 +12,7 @@ import { Row, contextK, SCORE_HINT } from "./ranking";
 @Component({
   selector: "atlas-summary",
   standalone: true,
-  imports: [MatTooltipModule, MatExpansionModule, MatButtonModule, MatIconModule, FavouriteButtonComponent, RouterLink, MemoryComponent],
+  imports: [ComparisonButtonComponent, MatTooltipModule, MatExpansionModule, MatButtonModule, MatIconModule, FavouriteButtonComponent, RouterLink, MemoryComponent],
   template: `
     @let x = row();
     <div class="summary-heading">
@@ -21,8 +22,11 @@ import { Row, contextK, SCORE_HINT } from "./ranking";
         >{{ x.scoreText }}</strong
       >
     </div>
+    @if (!showVariants()) { <p class="saved-variant"><strong>{{ x.a.quantization }}</strong></p> }
     <p class="card-description">
-      {{ x.r.publisher }} · {{ x.r.family }} language model
+      {{ x.r.publisher }}
+      @if (showVariants()) { · {{ x.r.family }} language model }
+      @else { <span class="muted small"> · {{ x.r.license ?? 'License unknown' }}</span> }
     </p>
     @if (!compact()) { <p class="fit-label">{{ x.assessmentMessage }}</p> }
     <div class="card-memory">
@@ -63,13 +67,11 @@ import { Row, contextK, SCORE_HINT } from "./ranking";
         </button>
       }
     </div>
-    } @else {
-      <p class="saved-variant">Saved variant <strong>{{ x.a.quantization }}</strong></p>
     }
     <div class="card-metrics">
       <span
         ><b>{{ contextK(s.profile().context) }}</b> tokens
-        requested</span
+        requested @if (!showVariants()) { <small class="context-limit">Max {{ contextK(x.r.contextLimit) }} tokens</small> }</span
       ><span
         ><b>{{ x.speedText }}</b>
         {{ x.speed ? "tokens/s · estimated" : "" }}</span
@@ -82,13 +84,18 @@ import { Row, contextK, SCORE_HINT } from "./ranking";
       <span class="card-data-status">Quality input ({{ x.r.qualityRating.basis === 'external-curated' ? 'curated' : 'benchmark' }}): {{ x.r.qualityRating.score.toFixed(0) }} / 100</span>
       @if (showFavourite() || showDetails()) {
         <div class="actions">
+          <atlas-comparison-button [id]="x.a.id" />
           @if (showFavourite()) {
             <atlas-favourite-button [row]="x" (removed)="removed.emit($event)" />
           }
           @if (showDetails()) {
+            @if (compact() || !showVariants()) {
+              <a mat-stroked-button class="details-link tile-details" [routerLink]="['/models', x.r.id]" (click)="s.variant(x.r.id, x.a.id)">Details <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></a>
+            } @else {
             <a mat-flat-button class="details-link" [routerLink]="['/models', x.r.id]" (click)="s.variant(x.r.id, x.a.id)"
               >Details <mat-icon iconPositionEnd fontIcon="arrow_forward"></mat-icon></a
             >
+            }
           }
         </div>
       }

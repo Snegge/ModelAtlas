@@ -1,0 +1,46 @@
+import {test, expect, Locator} from '@playwright/test';
+const background=(button:Locator)=>button.evaluate(el=>getComputedStyle(el).backgroundColor);
+
+test('filled button colors are shared across pages, dialogs and future controls',async({page})=>{
+  await page.route('**/api/account/session',route=>route.fulfill({json:{user:{id:'color-user',username:'ColorTester',email:'color@example.test',emailConfirmed:true,avatarUrl:null,isModerator:false},csrfToken:'test'}}));
+  await page.route('**/api/community/notifications?*',route=>route.fulfill({json:{items:[],hasMore:false,unreadCount:0}}));
+  await page.goto('/');
+  const token=async(name:string)=>page.evaluate(name=>{
+    const sample=document.createElement('span');
+    sample.style.backgroundColor='var('+name+')';
+    document.body.append(sample);
+    const value=getComputedStyle(sample).backgroundColor;
+    sample.remove();
+    return value;
+  },name);
+  const primary=await token('--primary');
+  const hover=await token('--primary-hover');
+  await page.mouse.move(0,0);
+  await expect.poll(()=>background(page.locator('.recommendation:visible .details-link').first())).toBe(primary);
+  await expect.poll(()=>background(page.locator('.global-comparison-trigger'))).toBe(primary);
+  await page.goto('/community');
+  const create=page.getByRole('button',{name:'Create post',exact:true});
+  await expect(create).toBeEnabled();
+  await expect.poll(()=>background(create)).toBe(primary);
+  await create.hover();
+  await expect.poll(()=>background(create)).toBe(hover);
+  await create.click();
+  const dialog=page.getByRole('dialog');
+  const publish=dialog.getByRole('button',{name:'Publish',exact:true});
+  await expect(publish).toBeEnabled();
+  await page.mouse.move(0,0);
+  await expect.poll(()=>background(publish)).toBe(primary);
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  await page.goto('/account');
+  const remove=page.getByRole('button',{name:'Delete account',exact:true});
+  const danger=await token('--danger');
+  await page.mouse.move(0,0);
+  await expect.poll(()=>background(remove)).toBe(danger);
+  await remove.click();
+  const confirm=page.getByRole('dialog').getByRole('button',{name:'Delete account permanently',exact:true});
+  await expect(confirm).toBeDisabled();
+  expect(await background(confirm)).not.toBe(primary);
+  await page.getByRole('dialog').getByLabel('Current password',{exact:true}).fill('Example-password42!');
+  await page.mouse.move(0,0);
+  await expect.poll(()=>background(confirm)).toBe(danger);
+});

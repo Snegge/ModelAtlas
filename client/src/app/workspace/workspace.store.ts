@@ -1,3 +1,6 @@
+import { Router, NavigationEnd } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import {
   Injectable,
   computed,
@@ -7,6 +10,8 @@ import {
   untracked,
 } from "@angular/core";
 import { AtlasStore } from "../core/atlas.store";
+import { changeComparison } from './comparison-data';
+import { comparisonPanelExcluded } from './panel-routes';
 import {
   EMPTY_PROFILE,
   GPUS,
@@ -20,15 +25,27 @@ import {
 @Injectable({ providedIn: "root" })
 export class WorkspaceStore {
   readonly api = inject(AtlasStore);
+  private readonly router = inject(Router);
+  private readonly routeUrl = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd), map(e => e.urlAfterRedirects)), {initialValue: this.router.url});
+  readonly onFavourites = computed(() => this.routeUrl().split(/[?#]/)[0] === '/favourites');
+  readonly panelExcluded = computed(() => comparisonPanelExcluded(this.routeUrl()));
   private saved = (() => {
     try {
-      return readWorkspace(localStorage.getItem("atlas.workspace.v2"));
+      return readWorkspace(localStorage.getItem("atlas.workspace.v2") ?? localStorage.getItem("model-atlas.session.v1"));
     } catch {
       return readWorkspace(null);
     }
   })();
   readonly profile = signal(this.saved.profile);
   readonly favourites = signal(this.saved.favourites);
+  readonly comparison = signal(this.saved.comparison);
+  readonly comparisons = computed(() => this.comparison().ids);
+  readonly reference = computed(() => this.comparison().reference);
+  readonly replacement = signal<string | null>(null);
+  readonly panelOpen = signal(false);
+  readonly panelView = signal<'saved' | 'compare'>('saved');
+  readonly panelModal = signal(false);
+  readonly comparisonOnly = signal(false);
   readonly task = signal<Task>("All tasks");
   readonly search = signal("");
   readonly view = signal("Table");
@@ -40,7 +57,11 @@ export class WorkspaceStore {
   readonly selected = signal<Record<string, string>>({});
   readonly preview = signal<string | null>(null);
   readonly message = signal("", { equal: () => false });
-  readonly favouritesOpen = signal(false);
+  readonly resultsCurrent = computed(() => {
+    const p = this.profile(), h = this.api.evaluation()?.settings;
+    return this.api.current() && !this.api.evaluating() && !this.api.error() && !!h &&
+      h.gpuGiB === (p.vram ?? 0) && h.bandwidthGBps === p.bandwidth && h.contextTokens === p.context && (h.ramGiB ?? null) === p.ram;
+  });
   readonly entered = computed(() => {
     const p = this.profile();
     return (
@@ -54,13 +75,18 @@ export class WorkspaceStore {
       evaluate(
         this.api.release(a.releaseId)!,
         a,
-        this.api.current() && !this.api.evaluating() && !this.api.error() ? (this.api.estimate(a.id)?.scenario ?? null) : null,
+        this.resultsCurrent() ? (this.api.estimate(a.id)?.scenario ?? null) : null,
         this.profile(),
         this.task(),
         this.api.evaluating() ? "pending" : this.api.error() ? "failed" : this.api.current() ? "ready" : "pending",
       ),
     ),
   );
+  readonly comparisonRows = computed(() => this.comparisons().map(id => this.row(id)).filter(x => !!x));
+  readonly chartRows = computed(() => {
+    const selected = this.comparisonRows();
+    return this.comparisonOnly() ? selected : [...this.visible(), ...selected.filter(x => !this.visible().some(v => v.a.id === x.a.id))];
+  });
   readonly rows = computed(() =>
     (this.api.catalog()?.releases ?? []).map(
       (r) =>
@@ -114,15 +140,7 @@ export class WorkspaceStore {
   );
   constructor() {
     this.api.baseline.set(null);
-    effect(() => {
-      const c = this.api.catalog();
-      if (c)
-        untracked(() =>
-          this.favourites.update((ids) =>
-            ids.filter((id) => c.artifacts.some((a) => a.id === id)),
-          ),
-        );
-    });
+    effect(() => { if (this.panelExcluded() && this.panelOpen()) this.panelOpen.set(false); });
     effect(() => {
       const p = this.profile();
       untracked(() =>
@@ -144,6 +162,7 @@ export class WorkspaceStore {
           JSON.stringify({
             profile: this.profile(),
             favourites: this.favourites(),
+            comparison: this.comparison(),
           }),
         );
       } catch {
@@ -188,10 +207,41 @@ export class WorkspaceStore {
     return this.all().find((x) => x.a.id === id);
   }
   toggle(id: string) {
-    if (!this.api.artifact(id)) return;
     const saved = this.favourites().includes(id);
+    if (!saved && !this.api.artifact(id)) return;
     this.favourites.update(ids => saved ? ids.filter(x => x !== id) : [...ids, id]);
-    this.message.set(saved ? "Favourite removed." : "Favourite saved. Open the Favourites rail beside the model catalog.");
+    this.message.set(saved ? (this.comparisons().includes(id) ? 'Favourite removed. This variant remains in comparison.' : 'Favourite removed.') : 'Favourite saved.');
+  }
+  compare(id: string) {
+    if (!this.api.artifact(id)) return;
+    this.panelView.set('compare');
+    if (!this.panelExcluded()) this.panelOpen.set(true);
+    if (this.comparisons().includes(id)) return;
+    if (this.comparisons().length === 4) this.replacement.set(id);
+    else this.comparison.update(state => changeComparison(state, 'add', id));
+  }
+  replaceComparison(id: string) {
+    const next = this.replacement();
+    if (next && this.api.artifact(next)) this.comparison.update(state => changeComparison(state, 'replace', next, id));
+    this.replacement.set(null);
+  }
+  removeComparison(id: string) {
+    this.comparison.update(state => changeComparison(state, 'remove', id));
+    this.message.set('Removed from comparison. Saved favourites are unchanged.');
+  }
+  setReference(id: string) {
+    this.comparison.update(state => changeComparison(state, 'reference', id));
+  }
+  letter(id: string) {
+    const index = this.comparisons().indexOf(id);
+    return index < 0 ? '' : 'ABCD'[index];
+  }
+  name(id: string) {
+    const x = this.row(id);
+    return x ? `${x.r.name} · ${x.a.quantization}` : `Unavailable artifact: ${id}`;
+  }
+  outsideFilter(id: string) {
+    return !this.visible().some(x => x.a.id === id);
   }
   order(key: string) {
     if (this.sort() === key) this.descending.update((x) => !x);

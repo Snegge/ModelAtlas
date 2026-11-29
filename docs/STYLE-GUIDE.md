@@ -11,6 +11,7 @@ explicitly; automated tests enforce the source-level contract regardless of edit
 - `client/src/theme.css`: the single source of visual tokens.
 - `client/src/styles.css`: shared elements, states and application layouts.
 - `discover.component.css`: Discover layout and content hierarchy, using shared tokens.
+- `client/src/workspace.css`: global favourites/comparison layouts and their content-width adaptations.
 - Component-local CSS: only component structure or a documented variant, never a new theme.
 - Canvas charts read resolved tokens with `getComputedStyle`; CSS variables cannot be passed directly to ECharts.
 
@@ -45,9 +46,19 @@ does not reach 4.5:1. White text on primary actions and
 inverse notifications is the standard. Preserve WCAG AA contrast: 4.5:1 for normal
 text, 3:1 for large text and meaningful UI indicators; test actual rendered pairs.
 
+`--danger` follows Angular Material's `--mat-sys-error`, with the installed Azure
+theme's `#ba1a1a` as fallback. Destructive actions and validation share this role;
+do not add a separate muted error palette. Filled destructive actions use the
+paired `--mat-sys-on-error` for their label. These two installed vendor tokens are
+the explicit exception to references resolving within our own token file.
+
 ## Typography and spacing
 
 Use `--font-sans` (local system stack) for UI and `--font-mono` for technical values.
+All Material system typography families (`--mat-sys-*-font`) are bound globally
+on `body` to `--font-sans`, including overlay menus, hints and filled labels.
+Use these system roles rather than per-component font patches; Material Icons
+retain their own font.
 The root is 87.5% of the browser default, so user font preferences remain effective.
 
 | Token | At default browser size | Role |
@@ -76,6 +87,10 @@ as toolbar actions. Preserve header padding and fixed column widths.
 
 ## Controls and layout
 
+Community navigation uses `--community-header-height` as a measured layout
+offset below the sticky global header. Its zero default is replaced by the
+community component's ResizeObserver measurement, including wrapped mobile headers.
+
 Primary navigation actions use `.details-link` or Discover's `.discover-primary`;
 both share the same primary and hover treatment. Secondary buttons share the
 workspace/Discover base rule. Use `aria-pressed` for toggles, `aria-expanded` for
@@ -95,7 +110,7 @@ cosmetic discrepancy. Catalog tables scroll with the page, without an internal
 scroll container. Reflow catalog rows on narrow screens; the page must not scroll
 horizontally. Keep the main header sticky and anchor targets clear of it.
 Preserve Discover's viewport-height entry, responsive
-favourites rail, keyboard carousel and reduced-motion behavior.
+global favourites workspace, keyboard carousel and reduced-motion behavior.
 
 ## Change and verification workflow
 
@@ -126,6 +141,13 @@ meta value cannot resolve CSS variables; its literal is tested against `--primar
 
 ## Icons and Angular Material
 
+All `mat-flat-button` controls inherit the global Material filled-button tokens
+from `body`: container uses `--primary` and label uses `--paper`. Enabled hover
+uses `--primary-hover`. This covers routed content and overlay dialogs, including
+new buttons without page-specific classes. Keep Material's disabled tokens.
+Destructive filled actions use the shared `destructive-action` class to select
+`--danger` and retain Material's interaction feedback.
+
 Use Angular Material consistently wherever a suitable component exists, including
 existing UI: buttons and action links, outlined input/select fields, checkboxes,
 autocomplete and expansion panels. This keeps interaction and appearance uniform
@@ -144,7 +166,7 @@ carousel arrows and catalog view switches, Material sort headers for column sort
 links for primary navigation actions. Equal actions share the same component and
 styles across Explorer and Discover. Do not give shared actions page-specific skins.
 Carousel arrows use a white surface, visible outline and action-colored icons on
-both routes, with an accent hover. Favourite buttons have one whole-button hover
+both routes, with an accent hover. Favourite and comparison buttons have one whole-button hover
 treatment; suppress an additional circular Material state layer and ripple.
 Discover collections use Material tabs within the same route, with lazy content
 from one shared template and at least 44px targets. Keep the default keyboard
@@ -177,7 +199,7 @@ sizing when no hint/error is present, full-width fields with `min-width: 0`, and
 token-based gaps. Never compensate with negative margins or clipped overlays.
 Verify long labels, suffix icons, expanded content and mobile wrapping after each
 migration. Native control styles must exclude Material controls.
-The GPU picker uses an outlined Material form field, input and autocomplete.
+The GPU picker uses a filled Material form field, input and autocomplete.
 Native workspace input/button rules exclude Material controls, so their outlines,
 suffix actions and overlay layout retain the installed Material theme.
 Use `MatIconModule` and `<mat-icon fontIcon="arrow_forward">` for UI icons.
@@ -200,7 +222,7 @@ In text actions and links, directional icons follow the label. Set
 Icon-only carousel controls retain their direction. Discover model headings link
 to the same model detail route as their primary action, with visible hover/focus.
 The hardware form is open on the page canvas, without an outer card, border or
-padding. Keep the heading, outlined Material fields and tinted grouped GPU specs.
+padding. Keep the heading, filled Material fields and tinted grouped GPU specs.
 The intro grid uses a 24px gap; only the recommendation has a card surface (layout C).
 Recommendation carousel cards omit expandable evidence; evidence stays in Details
 and non-carousel previews. Never make paging depend on an expanded card state.
@@ -215,3 +237,103 @@ Verify the Material Icons font loads and ligatures render as symbols,
 fit inside the icon/control boxes, remain centered and keep their color in selected,
 hover and disabled states. Test mobile, tablet and desktop; check the console for
 font-loading errors. Use valid Material Icons names without adding per-icon assets.
+
+
+## Model detail sections
+
+Model details use the shared white surfaces and spacing scale. The hardware/evidence
+grid collapses at its content width, including when the comparison panel is docked.
+Files, simulation and community reviews occupy the full available content width.
+Community reviews use the same author/avatar metadata, numeric ratings, setup groups
+and icon actions as community threads. The compact heading summary links to the
+same rating aggregate below.
+
+The simulation uses one prepared Python sorting prompt and response. Its quantization
+control shares the selected model variant with hardware fit. Playback uses the
+current estimated rate, an explicit simulated 0.8-second processing delay and an
+approximate character-based token count. Play pauses/resumes active time; Replay
+restarts completed output. Changing the variant or hardware clears playback. Missing
+speed disables playback and explains the needed setup. Streamed text uses the
+monospace role and a bounded scroll region, with progress and timing below it.
+
+## Global favourites and comparison workspace
+
+`WorkspaceStore` owns saved artifact IDs and the ordered, four-artifact comparison
+selection. Saving and comparing are separate actions (`atlas-favourite-button` and
+`atlas-comparison-button`); both retain exact quantizations. Legacy components in
+`components/` are not the active workspace comparison implementation.
+
+`atlas-comparison-panel` is mounted once in `AppComponent`, outside `RouterOutlet`.
+Navigation must never remount it, change its view, reset input or scroll state, or
+trigger an opening transition or an evaluation request. Its Favourites and
+Comparison views remain mounted. `/favourites?view=saved|compare` controls only the
+page. On `/favourites`, `/account`, `/login`, `/register`, `/verify`, `/forgot`,
+`/reset` and `/moderation`, close and hide the panel and its trigger while retaining
+its mounted views and saved workspace state. Comparison actions on `/favourites`
+work directly on the page. The page and panel use the same collection and comparison components.
+
+`client/src/workspace.css` owns these layouts, using the shared theme tokens.
+`--comparison-width` reserves 480–560px beside the page at viewport widths of at
+least 1200px. Below that, the panel fills the viewport, traps focus with CDK,
+makes the routed content inert and locks document scrolling. Explicit closing
+restores focus and page scroll. The bottom-right trigger uses `compare_arrows`
+and the visible label “Favourites”, with an accessible name of “Favourites & Compare”.
+It uses the primary theme token. Hide it while the panel is open; the panel close
+button stays available in its header. The open panel reserves no launcher footer.
+Counts belong in Material tabs, separately labelled Favourites and Comparison.
+`--comparison-footer` keeps page content clear of the closed-panel launcher.
+
+Saved cards reuse `atlas-summary` for the linked model heading, score badge,
+memory card and actions. The page lays out cards in a responsive grid. A single
+Compare/Comparing toggle adds or removes exact artifacts. Bar rows keep only the
+preview action; comparison selection uses a border, without tinting the bar track.
+Discover model navigation is labelled Details; its feature follows document scroll
+beside the shortlist, with Material tab overflow allowing sticky positioning.
+
+Comparison layouts respond to their actual content width. Below 860px they show
+two selected variants; wider page content shows up to four candidates.
+The panel uses a compact pair comparison; the wide page uses a feature column and
+one aligned row per metric. Both share metric order, units and evidence.
+Model heads contain the linked model name, separate quantization, stable A–D label,
+a 44px actions menu and (for three or four candidates) a selection menu in each
+head. Do not duplicate these controls in a separate selector row. Score badges reuse
+the recommendation treatment. Memory bars use a common scale and free-VRAM labels; their redundant Live/status labels are hidden inside the shared memory card.
+Settings show the GPU and context in their collapsed header. Tasks remain descriptive
+metadata, not a comparison score control or an indirect catalog filter.
+The full comparison scrolls with the document. Model heads stick below the measured
+global header; the panel keeps its own scroll area. Scroll padding follows the sticky
+heads, including at browser zoom. Short viewports bound the sticky area.
+The comparison panel's scroll container has no top padding: initial spacing belongs
+to its scrolling content, so sticky model heads meet the panel header without a gap.
+A stable document scrollbar gutter prevents route-length changes
+from moving the fixed panel.
+
+Run the complete browser suite with the existing `CHROMIUM_PATH` override if using
+an installed Chrome. `favourites.spec.ts` verifies 390, 768, 1440 and 1920px,
+keyboard access, modal focus, inertness and an unchanged panel DOM instance,
+geometry, inputs, expanded groups and pixels through navigation and history.
+Stable fixture screenshots are saved under `client/test-results/`; the stability
+test compares panel pixels before/after navigation within the same browser run.
+
+
+The panel animates only explicit opening/closing with a short reveal/fade; reduced
+motion removes the transition. Closed content is inert and hidden from assistive
+technology, without destroying the mounted views. Route changes never replay it.
+Panel headers contain only the title, close action and tabs. Page tabs replace the
+redundant selection summary. Comparison settings use the white surface and a compact summary inside the header. Candidate pickers are omitted: users add
+variants from saved cards or the catalog. Plot overlap choices remain available;
+the redundant plotted-variant select is omitted.
+
+Comparison toggles are named 44px Material icon buttons, with tooltips and a check
+for selected artifacts. Catalog actions sit side by side, centered in their column. Saved cards place exact
+quantization below the model name, license beside publisher, and maximum context
+beneath requested context. Notifications use a compact bottom-center surface across all panel states, with an inline contrast-colored View favourites link.
+
+Catalog tile and saved-card Details links share outlined Material buttons to keep collections calm;
+recommendations and previews retain their primary Details action.
+The panel launcher shares the recommendation Details color rule: primary at rest, primary-hover on hover, with white text. It retains an explicit 8px icon-label gap.
+Comparison icons share the favourite button's single surface hover, with the
+Material circular state layer and ripple suppressed. Snackbar centering is
+relative to the viewport and independent of panel width.
+
+Comparison columns are equal peers: no reference labels, reference actions or relative deltas. Narrow layouts let users choose either column without duplicate artifacts. Legacy reference storage is accepted but does not control the display. Memory cards show estimated memory on the left and free VRAM (or overrun) on the right, without a budget marker.

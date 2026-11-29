@@ -1,38 +1,48 @@
-import { Component, inject } from "@angular/core";
-import { SummaryComponent } from "./summary.component";
-import { WorkspaceStore } from "./workspace.store";
+import { Component, computed, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { WorkspaceStore } from './workspace.store';
+import { savedVariants } from './comparison-data';
+import { SummaryComponent } from './summary.component';
 
 @Component({
-  selector: "atlas-favourites",
-  standalone: true,
-  imports: [SummaryComponent],
+  selector: 'atlas-favourites',
+  imports: [MatButtonModule, MatInputModule, MatSelectModule, SummaryComponent],
   template: `
-    <aside class="favourites-panel" id="catalog-favourites" aria-label="Saved favourites">
-      <h2 class="favourites-panel-title">Favourites <span class="favourites-count">{{ s.favourites().length }}</span></h2>
-      <div class="favourites-content">
-        <p class="favourites-hint">Saved model variants. Kept on this device.</p>
-        @if (!s.favourites().length) {
-          <p>Add favourites from the catalog, Discover or model details to keep your shortlist here.</p>
+    <div class="collection-controls">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Search saved variants</mat-label>
+        <input matInput type="search" [value]="search()" (input)="search.set($any($event.target).value)" /></mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Sort favourites</mat-label>
+        <mat-select [value]="sort()" (selectionChange)="sort.set($event.value)">
+          @for (option of sorts; track option[0]) { <mat-option [value]="option[0]">{{ option[1] }}</mat-option> }
+        </mat-select></mat-form-field>
+    </div>
+    <p class="muted">{{ s.favourites().length }} saved favourites · Kept on this device.</p>
+    <div class="saved-list">
+    @for (entry of entries(); track entry.id) {
+      <article class="saved-card surface" [attr.data-artifact]="entry.id">
+        @if (entry.row; as x) {
+          <atlas-summary [row]="x" [showVariants]="false" [showEvidence]="false" (removed)="focusAfterRemoval($event)" />
+        } @else {
+          <h3>Unavailable saved artifact</h3><p class="artifact-id">{{ entry.id }}</p>
+          <p>{{ s.api.loading() ? 'Loading catalog…' : 'This ID is not in the current catalog. Its saved identity is retained; model metadata is unknown.' }}</p>
+          <button mat-stroked-button (click)="s.toggle(entry.id); focusAfterRemoval($event)">Remove unavailable favourite</button>
         }
-        <div class="favourites-list">
-          @for (id of s.favourites(); track id) {
-            @if (s.row(id); as x) {
-              <article class="model-tile">
-                <atlas-summary [row]="x" [showEvidence]="false" [showVariants]="false" (removed)="removed($event)" />
-              </article>
-            }
-          }
-        </div>
-      </div>
-    </aside>
+      </article>
+    } @empty { <p>{{ s.favourites().length ? 'No saved variants match this search.' : 'Save exact variants with the star in Explorer, Discover or model details.' }}</p> }
+    </div>
   `,
 })
 export class FavouritesComponent {
   readonly s = inject(WorkspaceStore);
-  removed(event: Event) {
-    const article = (event.currentTarget as HTMLElement).closest("article");
-    const next = article?.nextElementSibling ?? article?.previousElementSibling;
-    const target = next?.querySelector("atlas-favourite-button button") ?? document.querySelector(".catalog-favourites-trigger");
-    (target as HTMLElement | null)?.focus();
+  readonly search = signal('');
+  readonly sort = signal('recent');
+  readonly sorts = [['recent', 'Recently added'], ['name', 'Model name'], ['memory', 'Memory · lowest first'], ['speed', 'Estimated speed · highest first'], ['score', 'Score · highest first']];
+  readonly entries = computed(() => savedVariants(this.s.favourites(), this.s.all(), this.search(), this.sort()));
+  focusAfterRemoval(event: Event) {
+    const card = (event.currentTarget as HTMLElement).closest('article');
+    const target = (card?.nextElementSibling ?? card?.previousElementSibling)?.querySelector<HTMLElement>('button') ?? card?.closest('atlas-favourites')?.querySelector<HTMLElement>('input');
+    target?.focus({preventScroll: true});
   }
 }

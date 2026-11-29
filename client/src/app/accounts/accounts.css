@@ -1,0 +1,76 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.account-page {
+  max-width: 680px;
+  margin: var(--space-24) auto;
+  padding: var(--space-24);
+}
+.auth-page {
+  max-width: 480px;
+}
+.auth-page h1 {
+  font-size: var(--text-title);
+  margin-top: 0;
+}
+.auth-primary {
+  width: 100%;
+  justify-self: stretch;
+}
+.auth-links {
+  justify-content: space-between;
+}
+.auth-links-centered {
+  justify-content: center;
+  text-align: center;
+}
+.auth-primary mat-icon {
+  margin-inline-start: var(--space-8);
+}
+.privacy-note {
+  color: var(--muted);
+  margin: 0;
+}
+.account-secondary {
+  justify-content: center;
+}
+.auth-page details {
+  margin-top: var(--space-20);
+  padding-top: var(--space-16);
+}
+form {
+  display: grid;
+  gap: var(--space-16);
+  margin-block: var(--space-24);
+}
+mat-form-field {
+  width: 100%;
+  min-width: 0;
+}
+.account-error {
+  color: var(--mat-sys-error);
+  margin: 0;
+}
+form button {
+  justify-self: start;
+}
+.actions {
+  flex-wrap: wrap;
+  gap: var(--space-16);
+  margin-block: var(--space-16);
+}
+details {
+  border-top: 1px solid var(--line);
+  margin-top: var(--space-32);
+  padding-top: var(--space-24);
+}
+summary {
+  cursor: pointer;
+  min-height: 44px;
+}
+.account-report {
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-16);
+  overflow-wrap: anywhere;
+}

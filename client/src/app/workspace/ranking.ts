@@ -56,7 +56,7 @@ export function recommendedVariant(rows: Row[]) {
     (b.speed?.typical ?? -1)-(a.speed?.typical ?? -1) || a.a.sizeBytes-b.a.sizeBytes || a.a.id.localeCompare(b.a.id))[0];
 }
 export function readWorkspace(raw: string | null) {
-  const empty = { profile: { ...EMPTY_PROFILE }, favourites: [] as string[] };
+  const empty = { profile: { ...EMPTY_PROFILE }, favourites: [] as string[], comparison: { ids: [] as string[], reference: null as string | null } };
   try {
     const s = JSON.parse(raw || "null");
     if (!s || typeof s !== "object") return empty;
@@ -68,6 +68,8 @@ export function readWorkspace(raw: string | null) {
     }
     const saved = Array.isArray(s.favourites) ? s.favourites : s.comparisons;
     if (Array.isArray(saved)) empty.favourites = [...new Set(saved.filter((x: unknown) => typeof x === "string" && x.length > 0))] as string[];
+    const ids = Array.isArray(s.comparison?.ids) ? [...new Set(s.comparison.ids.filter((id: unknown) => typeof id === 'string' && id.length > 0))].slice(0, 4) as string[] : [];
+    empty.comparison = { ids, reference: ids.includes(s.comparison?.reference) ? s.comparison.reference : ids[0] ?? null };
     return empty;
   } catch { return empty; }
 }

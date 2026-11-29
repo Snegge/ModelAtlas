@@ -6,21 +6,15 @@ import { MatSelectModule } from "@angular/material/select";
 import { MatCheckboxModule } from "@angular/material/checkbox";
 import { MatExpansionModule } from "@angular/material/expansion";
 import { MatIconModule } from "@angular/material/icon";
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatButtonModule } from '@angular/material/button';
+import { MatAutocompleteModule } from "@angular/material/autocomplete";
+import { MatInputModule } from "@angular/material/input";
+import { MatFormFieldModule } from "@angular/material/form-field";
+import { MatButtonModule } from "@angular/material/button";
 import { DatePipe } from "@angular/common";
-import { FavouritesComponent } from "./favourites.component";
+import { ComparisonButtonComponent } from "./comparison-button.component";
+import { plotMaximum } from "./comparison-data";
 import { FavouriteButtonComponent } from "./favourite-button.component";
-import {
-  Component,
-  inject,
-  computed,
-  signal,
-  OnDestroy,
-  effect,
-} from "@angular/core";
+import { Component, inject, computed, signal, effect } from "@angular/core";
 import { A11yModule } from "@angular/cdk/a11y";
 import { FormsModule, ReactiveFormsModule, FormControl } from "@angular/forms";
 import { ActivatedRoute, RouterLink } from "@angular/router";
@@ -28,17 +22,46 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { WorkspaceStore } from "./workspace.store";
 import { SummaryComponent } from "./summary.component";
 import { GPUS, TASKS, Task, quality, contextK, SCORE_HINT } from "./ranking";
+import { ModelReviewsComponent } from "../accounts/model-reviews.component";
+import { Ratings } from "../community/community-api";
+import { SimulationComponent } from "./simulation.component";
 @Component({
   standalone: true,
-  imports: [MatTooltipModule, MatSortModule, MatTableModule, MatSelectModule, MatCheckboxModule, MatExpansionModule, MatAutocompleteModule, MatInputModule, MatFormFieldModule, MatButtonModule, ReactiveFormsModule, MatIconModule, DatePipe, FavouritesComponent, FavouriteButtonComponent, RouterLink, SummaryComponent, A11yModule, FormsModule],
+  imports: [
+    SimulationComponent,
+    ModelReviewsComponent,
+    MatTooltipModule,
+    MatSortModule,
+    MatTableModule,
+    MatSelectModule,
+    MatCheckboxModule,
+    MatExpansionModule,
+    MatAutocompleteModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatButtonModule,
+    ReactiveFormsModule,
+    MatIconModule,
+    DatePipe,
+    ComparisonButtonComponent,
+    FavouriteButtonComponent,
+    RouterLink,
+    SummaryComponent,
+    A11yModule,
+    FormsModule,
+  ],
   templateUrl: "./workspace.component.html",
+  styleUrl: "./workspace.component.css",
 })
-export class WorkspaceComponent implements OnDestroy {
+export class WorkspaceComponent {
+  readonly communityRating = signal<Ratings | null>(null);
   private readonly announcer = inject(LiveAnnouncer);
   sortTable(sort: Sort) {
     this.s.sort.set(sort.active);
     this.s.descending.set(sort.direction === "desc");
-    this.announcer.announce(`Sorted by ${sort.active}, ${sort.direction === "desc" ? "descending" : "ascending"}.`);
+    this.announcer.announce(
+      `Sorted by ${sort.active}, ${sort.direction === "desc" ? "descending" : "ascending"}.`,
+    );
   }
   readonly s = inject(WorkspaceStore);
   readonly route = inject(ActivatedRoute);
@@ -59,12 +82,19 @@ export class WorkspaceComponent implements OnDestroy {
   readonly tasks = TASKS;
   readonly quality = quality;
   readonly contextK = contextK;
-  readonly benchmarks = ['IFEval', 'MMLU-Pro'];
-  readonly gpuInput = new FormControl(this.s.profile().gpu, {nonNullable:true});
-  private readonly gpuQuery = toSignal(this.gpuInput.valueChanges, {initialValue:this.gpuInput.value});
+  readonly benchmarks = ["IFEval", "MMLU-Pro"];
+  readonly gpuInput = new FormControl(this.s.profile().gpu, {
+    nonNullable: true,
+  });
+  private readonly gpuQuery = toSignal(this.gpuInput.valueChanges, {
+    initialValue: this.gpuInput.value,
+  });
   readonly filteredGpus = computed(() => {
-    const query = this.gpuQuery() === this.s.profile().gpu ? '' : this.gpuQuery().trim().toLowerCase();
-    return GPUS.filter(g => g.name.toLowerCase().includes(query));
+    const query =
+      this.gpuQuery() === this.s.profile().gpu
+        ? ""
+        : this.gpuQuery().trim().toLowerCase();
+    return GPUS.filter((g) => g.name.toLowerCase().includes(query));
   });
   readonly recommendationIndex = signal(0);
   readonly activeRecommendation = computed(() =>
@@ -94,35 +124,41 @@ export class WorkspaceComponent implements OnDestroy {
     ["speed", "Speed tokens/s"],
     ["score", "Score"],
   ];
-  readonly tableColumns = [...this.columns.map(c => c[0]), "actions"];
-  readonly trackRelease = (_: number, row: {r:{id:string}}) => row.r.id;
+  readonly tableColumns = [...this.columns.map((c) => c[0]), "actions"];
+  readonly trackRelease = (_: number, row: { r: { id: string } }) => row.r.id;
   readonly plotted = computed(() =>
-    this.s.visible().filter((x) => x.speed !== null),
+    this.s.chartRows().filter((x) => x.speed !== null),
   );
-  readonly prompt = signal("Explain quantization simply.");
-  readonly output = signal("");
-  readonly running = signal(false);
-  private timer: ReturnType<typeof setInterval> | undefined;
-  readonly demoRate = signal(false);
-  readonly response =
-    "Quantization reduces the precision used to store model weights. This can save memory, but quality and runtime support vary. Compare a few candidate variants with your own prompts before choosing. This is a prepared demonstration response, not model inference.";
-  readonly ticks = signal(0);
-  readonly simulationRate = signal<number | null>(null);
   openPreview(id: string) {
     this.s.preview.set(id);
     requestAnimationFrame(() =>
       document.querySelector<HTMLElement>(".preview")?.focus(),
     );
   }
-  clamp(v: number) {
-    return Math.min(200, v);
+  readonly plotMax = computed(() => plotMaximum(this.plotted()));
+  readonly plotTicks = computed(() =>
+    Array.from({ length: 5 }, (_, i) => (this.plotMax() * i) / 4),
+  );
+  readonly missingSpeed = computed(() =>
+    this.s.chartRows().filter((x) => !x.speed),
+  );
+  readonly plotChoices = signal<string[]>([]);
+  choosePoint(id: string) {
+    const point = this.s.row(id);
+    const overlaps = this.plotted().filter(
+      (x) =>
+        Math.abs(x.q - (point?.q ?? 0)) < 3 &&
+        Math.abs(x.speed!.typical - (point?.speed?.typical ?? 0)) /
+          this.plotMax() <
+          0.03,
+    );
+    this.plotChoices.set(
+      overlaps.length > 1 ? overlaps.map((x) => x.a.id) : [],
+    );
+    this.openPreview(id);
   }
   constructor() {
     effect(() => this.gpuInput.setValue(this.s.profile().gpu));
-    effect(() => {
-      this.id();
-      this.resetChat();
-    });
   }
   task(v: string) {
     this.s.task.set(v as Task);
@@ -137,48 +173,6 @@ export class WorkspaceComponent implements OnDestroy {
   }
   clearGpu() {
     this.s.gpu(null);
-    this.gpuInput.setValue('');
-  }
-  start() {
-    this.stop();
-    const x = this.detail();
-    const rate = x?.speed
-      ? x.speed.typical
-      : this.demoRate()
-        ? 12
-        : null;
-    if (!rate) {
-      this.s.message.set(
-        "No speed estimate. Enable the explicit demo rate to simulate.",
-      );
-      return;
-    }
-    this.output.set("");
-    this.ticks.set(0);
-    this.simulationRate.set(rate);
-    this.running.set(true);
-    let count = 0;
-    this.timer = setInterval(() => {
-      count++;
-      this.ticks.set(count);
-      this.output.set(
-        this.response.slice(0, Math.floor(count * rate * 0.1 * 4)),
-      );
-      if (this.output().length >= this.response.length) this.stop();
-    }, 100);
-  }
-  stop() {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
-    this.running.set(false);
-  }
-  resetChat() {
-    this.stop();
-    this.output.set("");
-    this.ticks.set(0);
-    this.simulationRate.set(null);
-  }
-  ngOnDestroy() {
-    this.stop();
+    this.gpuInput.setValue("");
   }
 }
