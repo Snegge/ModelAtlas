@@ -1,5 +1,7 @@
 # Short usability-study plan
 
+> Historical comparison proposal. For the current prototype evaluation use the German [evaluation plan](EVALUATION-PLAN.md), [moderator script](EVALUATION-LEITFADEN.md) and [recording template](EVALUATION-BOGEN.md). The second interface described below is not implemented and is not a condition in the current study.
+
 ## Research question
 
 Does the linked constraint map plus pinned what-if baseline help users understand hardware/context tradeoffs more accurately than a conventional filter-and-table interface using the same catalog and estimator?
